@@ -1,0 +1,96 @@
+body.gOpen .shell,body.gOpen header .project,body:not(.gOpen) #gDesk,#gDesk [hidden],#gBar [hidden]{display:none!important}
+.gOpen{background:#eef3f7}
+.gOpen header{height:62px;background:#11293e;box-shadow:0 1px 0 #17364f}
+#gBar,.gMode,.gFlex,.gAiRow,.gLocal,.gTools,.gFilters,.gSaved,.waitPick{display:flex;align-items:center;gap:10px}
+#gBar{background:white;padding:10px 26px;border-bottom:1px solid #dce5e9;gap:18px}
+.gMode{padding:3px;gap:2px;background:#eff4f6;border-radius:9px}
+.gMode button{border:0;background:none;color:#496076;height:32px}
+.gMode button[aria-pressed=true]{color:#00695d;background:white;box-shadow:0 1px 4px #173d5d26}
+#gModeHint,.gSub,.gCounter,.gNote,.gCount,.gDescription,.gFootnote,.gMinor{font-size:.9rem;color:#536b80;line-height:1.65;overflow-wrap:anywhere}
+#gDesk{max-width:1530px;margin:0 auto;padding:22px 2.1vw;display:grid;grid-template-columns:minmax(345px,32fr) minmax(0,68fr);align-items:start;gap:22px}
+.gLeft,.gRight{min-width:0;border:1px solid #d6e1e7;box-shadow:0 3px 7px #17334a04;background:white;border-radius:13px}
+.gLeft{position:sticky;top:78px;padding:20px}
+.gLeft h2 svg,.gTools svg{color:#007e71}
+#gApi{color:#35536a;padding:0 10px}
+#gApi.ready .apiDot{background:#0d9781}#gApi.locked .apiDot{background:#df972d}
+#gApiState{font-size:.875rem;font-weight:400}
+.gSub{padding:15px 0 6px}
+.gSub button,.gCounter button{color:#006f68;height:26px;padding:0}
+#gExamples{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:13px}
+.gSample{height:31px;font-size:.875rem;background:#f7fafb;font-weight:500;color:#41607b;padding:0 10px}
+.gSample.chosen,.gSample:hover{background:#e4f5f0;color:#006e60;border-color:#99d4c9}
+#gInput,.gPaste,.gModel textarea{width:100%;font-family:inherit;color:#1a364d;border:1px solid #c4d2df;display:block;border-radius:8px;resize:vertical;background:#fbfcfe;padding:12px 14px;line-height:1.8;font-size:1rem}
+#gInput{min-height:180px;height:clamp(254px,34vh,435px)}
+.gCounter{margin:5px 0 13px;font-variant-numeric:tabular-nums;font-size:.875rem}
+.gAiRow button{padding:0 9px;font-size:1rem;height:44px;flex:1.05}
+.gAiRow button:first-child{background:#edf6fa;border-color:#d1e4f0;color:#22547a;flex:1}
+.gAiRow button:first-child:hover{background:#deeff5}
+.gFootnote{margin:11px 0 14px;font-size:.875rem}
+.gLocal{border-top:1px solid #e2e9ee;padding-top:12px;justify-content:space-between;gap:0;flex-wrap:wrap}
+.gLocal button{padding:0 2px}
+#gOutput{scroll-margin-top:86px;overflow:hidden}
+#gChanged,.gAmber{padding:10px 18px;background:#fff3d7;color:#794609;font-size:.91rem;line-height:1.7}
+.gBanner{position:relative;isolation:isolate;overflow:hidden;padding:19px 25px 20px;background:linear-gradient(105deg,#142f48 14%,#173c53 73%,#135258);color:white}
+.gBanner:before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,#ffffff12 1px,transparent 1px),linear-gradient(#ffffff12 1px,transparent 1px);background-size:23px 23px;mask-image:linear-gradient(90deg,transparent,#000)}
+.gBanner:after{content:"";position:absolute;right:2%;bottom:-39px;z-index:-1;width:265px;height:220px;opacity:.56;background:center/contain no-repeat url("g-blueprint.svg")}
+.gBanner h1{font-size:1.45rem;line-height:1.45;letter-spacing:.012em;margin:10px 0 17px;overflow-wrap:anywhere}
+.gSource,.gVersion{font-size:.875rem;color:#deebf4}
+.gVersion{margin-left:auto}.gSource{padding:3px 9px;letter-spacing:.02em;border:1px solid #62c8b46b;border-radius:5px;color:#9de7db;background:#3ab89b14}
+.gStats{display:flex;gap:0;max-width:565px}
+.gStat{display:flex;align-items:baseline;justify-content:flex-start;flex:1;border:0;border-radius:0;background:transparent;border-right:1px solid #ffffff3b;color:#d3e4ef;padding:0 17px;gap:8px;height:auto;font-size:.9rem}
+.gStat:first-child{padding-left:0}.gStat:last-child{border:0}.gStat:hover{background:#ffffff0d}
+.gStat strong{font-size:1.45rem;color:white;font-family:Consolas,monospace}
+.gStat:last-child strong{color:#ffcf83}
+#gPanels{display:flex;gap:24px;padding:0 23px;border-bottom:1px solid #dce6ec;overflow:auto;scroll-margin-top:62px}
+.gTab{background:transparent;color:#516778;flex:none;height:54px;border:0;border-radius:0;padding:0 2px;border-bottom:3px solid transparent;font-size:.94rem;font-weight:550}
+.gTab.selected{border-color:#008476;color:#007368}.gTab:hover{background:#f1f8f7}
+#gView{padding:20px 23px;min-height:190px;overflow-wrap:anywhere}
+.gTools{justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.gCaution{color:#47627b;background:#f1f6fa;padding:9px 13px;border-radius:7px;font-size:.9rem;line-height:1.6;margin:9px 0}
+.gClause{display:grid;align-items:start;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;border-bottom:1px solid #e4ebef;padding:17px 0;line-height:1.65}
+.gClause p{color:#526b80;font-size:.93rem;white-space:pre-wrap}
+.gRequest{font-weight:600;margin-bottom:3px}
+.gIndex{font:550 .95rem/1.85 Consolas,monospace;color:#688197}
+.gRefs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.gRef{font-family:Consolas,monospace;font-size:.875rem;color:#355971;background:#f3f7fa;border-color:#dce6eb;font-weight:500;height:auto;min-height:26px;padding:2px 8px;white-space:normal;word-break:break-all}
+.gRef:hover{color:#02695d;border-color:#85bdad}
+.gBadge{border-radius:5px;font-size:.875rem;background:#eaf3fc;color:#295887;padding:2px 8px;white-space:nowrap}
+.gBadge.pending{background:#fff2d8;color:#834b04}.gBadge.networked{background:#e1f6f0;color:#03675b}
+#gQuestions{background:#fff8ec;color:#785018;border:1px solid #f3e4c8;border-radius:9px;padding:15px 17px;margin:18px 0 0;line-height:1.8}
+#gQuestions h3,.gNote{display:flex;align-items:center;gap:7px}
+#gQuestions ol{padding-left:21px;margin:5px 0}
+.gNote{padding:13px 22px;background:#f8fafb;border-top:1px solid #e2eaef;font-size:.875rem}
+.gTable{overflow:auto;max-height:65vh;border:1px solid #dce5eb;border-radius:9px;margin:8px 0 13px}
+.gTable table{width:100%;border-collapse:collapse;font-size:.92rem;white-space:nowrap}
+.gTable th,.gTable td{padding:11px 12px;text-align:left;border-bottom:1px solid #e5ecf0;color:#233f57}
+.gTable th{background:#edf3f6;color:#506578;position:sticky;top:0;z-index:1}
+.gFilters input{flex:1;min-width:90px}
+.gCount,.gMinor,.gWriting,.gModel p,.gModel details,.gModel details div{margin:12px 0}
+.gWriting,.gMinor p{white-space:pre-wrap;line-height:1.85}
+.gWriting h3{color:#006d62;margin:20px 0 9px;font-size:1.09rem}
+.gEmpty{border:1px dashed #c6d6e1;padding:26px 20px;color:#536e80;line-height:1.85;border-radius:8px;background:#f8fbfd;margin:14px 0}
+.gSaved{padding:5px 0}.gSaved>button:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.gTrial{padding:0 17px 12px;line-height:1.8}.gTrial label{display:inline-flex;align-items:center;gap:4px;margin:6px 12px 6px 0;cursor:pointer}
+.gTrial input{width:17px;height:17px;accent-color:#087b70}.gTrial output{font-family:monospace;background:#eef3f6;padding:4px 9px;border-radius:5px}
+.gTrial output.yes{color:#006657;background:#dff6ed}.gTrial summary,.gMinor summary,.gModel summary{cursor:pointer;color:#006f61}
+.gLab,.gModel>label{display:grid;gap:6px;font-size:.92rem;line-height:1.6;font-weight:600;margin-top:12px}
+.gModel textarea{padding:8px;line-height:1.55;font-weight:400}.gModel p{color:#4e667a;line-height:1.65}.gModel details input{width:100%;margin:6px 0}
+.waitPick{justify-content:space-between;color:#29445d;font-weight:550}.waitPick select{min-width:126px}
+.gPulse{height:4px;border-radius:3px;margin:16px 0;background:linear-gradient(100deg,#d8eeee 28%,#128374 50%,#d8eeee 72%);background-size:200% 100%;animation:g-loading 2.5s linear infinite}
+@keyframes g-loading{to{background-position:200% 0}}
+@media(prefers-reduced-motion:reduce){.gPulse{animation:none}}
+@media(max-width:1120px){#gDesk{grid-template-columns:345px minmax(0,1fr);gap:14px;padding:14px}.gLeft{padding:16px}.gBanner:after{opacity:.24}#gView{padding:16px}#gPanels{gap:17px;padding:0 16px}.gTab .ico{display:none}.gStat{padding:0 12px}.gSample{padding:0 8px}}
+@media(max-height:790px){.gLeft{position:static}}
+@media(max-width:850px){#gDesk{grid-template-columns:1fr;padding:15px}.gLeft{position:static}#gInput{height:195px;min-height:155px}#gModeHint{display:none}.gBanner:after{opacity:.32}.gSub{padding-top:11px}.gLeft{padding:16px 18px 12px}#gBar{padding:8px 15px;gap:12px}.gTab .ico{display:block}}
+@media(max-width:590px){
+.gOpen header{height:55px}#gBar{gap:3px;padding:7px 9px}#gBar .plain{padding:0 4px}#gBar .plain svg,.gTab .ico{display:none}
+.gMode button{font-size:.875rem;height:29px;padding:0 9px}#gDesk{padding:11px;gap:12px}.gLeft{padding:14px 13px 9px}
+.gLeft h2{font-size:1rem}.gSub{padding-top:8px}.gLeft .gFlex{gap:5px}#gApi{gap:5px;padding:0 7px}
+.gSample{padding:0 9px;height:30px}#gExamples{gap:5px;margin-bottom:10px}#gInput{padding:10px 12px;height:181px;line-height:1.68}
+.gAiRow button{font-size:.96rem}.gCounter{margin-bottom:8px}.gFootnote{margin:9px 0;line-height:1.5}.gLocal{padding-top:5px}
+.gBanner{padding:15px}.gBanner h1{font-size:1.24rem;margin:9px 0 10px}.gBanner:after{right:-52px;opacity:.26}
+.gStat{display:grid;gap:2px;justify-content:center;padding:0 8px}.gStat strong{font-size:1.22rem}.gStat span{font-size:.875rem}#gPanels{gap:16px;padding:0 13px;scroll-margin-top:54px}
+.gTab{height:45px;font-size:.91rem}#gView{padding:14px 13px}.gClause{grid-template-columns:auto minmax(0,1fr);gap:4px 8px}.gClause>div:nth-child(2){grid-column:1/-1;grid-row:2}.gBadge{grid-row:1;grid-column:2;justify-self:start}
+.gNote{padding:11px 13px}.gRequest{font-size:1rem}.gDescription{font-size:.9rem}#gQuestions{padding:12px}.gFlex{gap:6px}.gTools{gap:6px}.gTools button{padding:0 7px}.gModel textarea{font-size:1rem}
+}
+@media(max-width:368px){.gMode button{padding:0 5px}#gBar .plain{font-size:.83rem}#gDesk{padding:8px}#gApiState{display:none}.gStat{padding:0 5px}.gLocal button .ico{display:none}.gAiRow button{font-size:.9rem}.gSample{padding:0 6px}}

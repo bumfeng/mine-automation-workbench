@@ -1,0 +1,35 @@
+.od-wrap {
+  color:#18334a; font:14px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  min-width:0; max-width:100%; overflow-wrap:anywhere;
+}
+.od-wrap * { box-sizing:border-box }
+.od-intro { color:#526779; font-size:13px; margin:0 0 15px; line-height:1.8 }
+.od-intro b { color:#087767 }
+.od-card {
+  min-width:0; margin:0 0 16px; background:#fff; border:1px solid #dce5e9;
+  border-radius:13px; overflow:hidden;
+}
+.od-head { display:flex; flex-wrap:wrap; align-items:center; gap:7px 12px; padding:13px 17px }
+.od-head strong { flex:1 1 150px; font-size:15px; line-height:1.45; color:#152f46; text-align:left }
+.od-tag { background:#e4f5f1; color:#096e64; display:inline-block; white-space:nowrap;
+  border-radius:5px; font:600 12px/1.45 ui-monospace,Consolas,monospace; padding:3px 8px }
+.od-meta { font-size:12px; color:#5b7081 }
+.od-scroll { display:block; overflow:auto; max-width:100%; background:#f8fbfc;
+  border-block:1px solid #e2eaed; scrollbar-color:#b2c7ce #f1f5f6; scrollbar-width:thin }
+.od-scroll:focus-visible { outline:2px solid #08887b; outline-offset:-2px }
+.od-scroll svg { display:block; margin:auto; height:auto; max-width:none; background:radial-gradient(#d9e3e8 .8px,transparent .9px) 0 0 / 16px 16px }
+.od-caption { padding:11px 17px 13px; color:#526779; font-size:13px; line-height:1.7 }
+.od-caption code { display:block; font:13px/1.7 ui-monospace,Consolas,monospace; white-space:normal;
+    padding:0; margin:0; color:#154861; background:transparent; overflow-wrap:anywhere }
+.od-note { margin:4px 0 0; white-space:pre-wrap }
+.od-warn { font-size:13px; padding:10px 14px; background:#fff7e9; color:#804810; border-radius:7px }
+@media(max-width:580px) {
+  .od-head, .od-caption { padding:11px 12px }
+  .od-head strong { font-size:14px }
+  .od-scroll { scrollbar-width:auto }
+}
+@media print {
+  .od-card { break-inside:avoid }
+  .od-scroll { overflow:visible }
+  .od-scroll svg { max-width:100%; height:auto }
+}

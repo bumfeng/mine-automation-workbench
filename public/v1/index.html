@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data: blob: file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="用中文生成梯形图、通用变量表和三维泵房仿真，支持本机导入与导出。仅供离线设计演示。"><meta name="robots" content="noindex,nofollow"><title>矿山自动化工作台 · 通用分享版</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"></head>
+<body><noscript><p style="padding:20px">请用新版浏览器打开网页并启用 JavaScript。内置预览无法运行时，请用系统浏览器打开。</p></noscript>
+<header><div class="brand"><img src="mark.svg" alt="">矿山自动化工作台</div><button class="project" data-a="settings"><i data-i="folder"></i><span id="project"></span><i data-i="edit"></i></button><div class="spacer"></div><span class="safe"><i data-i="shield"></i>本机仿真</span><button class="white shareTop" data-a="share" aria-label="分享工作台"><i data-i="link"></i>分享</button><button class="white" data-a="import"><i data-i="upload"></i>导入</button><button class="teal" data-a="export"><i data-i="download"></i>导出<span class="wide">工程</span></button></header>
+<div class="shell">
+<aside><div class="sidehead"><h2>工程设备</h2><button class="plain" title="配置设备" aria-label="配置设备" data-a="settings"><i data-i="gear"></i></button></div>
+<div id="tree"></div><div id="summary"></div><div class="bottom"><button data-a="help" class="plain"><i data-i="help"></i>使用说明</button><span>分享版 1.0</span></div></aside>
+<main><section class="prompt card">
+ <div class="bar"><h2><i data-i="terminal"></i>控制指令</h2><div class="spacer"></div><button class="plain small" data-a="examples"><i data-i="book"></i>指令示例</button><button class="plain small tiny" title="使用说明" data-a="help"><i data-i="help"></i></button></div>
+ <textarea aria-label="控制指令" rows="2" maxlength="800" id="prompt" placeholder="描述泵的台数、启停条件和需要采集的信号"></textarea>
+ <div class="bar actions"><div id="tokens"></div><div class="spacer"></div><button class="plain small" data-a="undo" id="undo" hidden><i data-i="undo"></i>撤销</button><button class="teal generate" data-a="generate"><i data-i="magic"></i>生成工程</button></div></section>
+ <div id="review" hidden></div>
+ <div id="choose"></div>
+ <nav id="tabs"></nav>
+ <div id="desk">
+ <section id="page" class="card"></section>
+ <section id="sim" class="card">
+  <div class="panelTitle"><h2><i data-i="cube"></i><span id="viewname">三维泵房</span></h2><div class="spacer"></div><button id="toggle3d" class="plain small" data-a="dimension">切换二维</button><button data-a="fit" class="plain" aria-label="复位视角" title="复位视角"><i data-i="fit"></i></button><button data-a="large" class="plain" title="放大仿真区" aria-label="切换仿真区大小"><i data-i="expand"></i></button></div>
+  <div id="viewport"><iframe id="plant" title="PumpStudio 泵房模型"></iframe></div>
+  <div id="controls"></div>
+ </section></div>
+ <footer><i data-i="shield"></i><span>仿真草案 · 未连接 PLC，未在博途编译。示例点位与联锁需按现场图纸复核。</span><button class="plain small" data-a="help">查看范围</button></footer>
+</main></div>
+<dialog id="modal"><div class="panelTitle"><h2 id="mt"></h2><div class="spacer"></div><button data-a="close" class="plain" aria-label="关闭"><i data-i="x"></i></button></div><div id="body"></div></dialog>
+<div id="toast" hidden role="status"></div>
+<input id="importfile" type="file" accept=".json,.xlsx,.csv,.txt,.tsv" hidden>
+<script src="model.js"></script><script src="tia.js"></script><script src="pack.js"></script><script src="bridge.js"></script><script src="hmi.js"></script><script src="draw.js"></script><script src="app.js"></script><script src="share.js"></script><script src="ui.js"></script></body></html>

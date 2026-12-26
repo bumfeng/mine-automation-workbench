@@ -1,0 +1,23 @@
+.plcHeading,.plcButtons,.plcBand,.plcNav,.plcCaption,.plcBlock,.plcCall h3,.plcSignals>label,.plcSignals>div{display:flex;gap:10px;align-items:center;justify-content:space-between}.plcHeading svg{color:#007b70}.plcHeading span,.plcSmall,.plcTest p,.plcForm p{font-size:.9rem;line-height:1.7;color:#536b80}.plcHeading,.plcButtons{flex-wrap:wrap}.plcButtons{justify-content:flex-start;margin:14px 0}.plcButtons select{max-width:45%;height:38px;padding-top:4px;padding-bottom:4px}.plcButtons button{height:38px}.plcButtons .teal{margin-left:auto}
+.plcBand{border:1px solid #cce4e2;background:#eff9f6;border-radius:9px;padding:13px;flex-wrap:wrap;color:#106659}
+.plcBand b,.plcCaption span{font-family:Consolas,monospace}.plcBand span{font-size:.9rem}
+.plcSmall,.plcForm p,.plcTest p{margin:10px 0}.plcIssue{font-size:.9rem;background:#fff6e5;color:#7b4c0e;border-radius:7px;line-height:1.75;margin:10px 0;padding:10px 13px;overflow-wrap:anywhere}
+.plcIssue summary,.plcTest summary,.plcForm summary{cursor:pointer;font-weight:600}
+.plcBlocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:8px;margin:14px 0}
+button.plcBlock{white-space:normal;min-height:45px;height:auto;padding:9px;justify-content:flex-start;font-size:.91rem;overflow-wrap:anywhere;text-align:left}
+.plcBlock span,.plcCaption span{font-size:.875rem;white-space:nowrap;border-radius:4px;background:#e6f2f7;color:#246789;padding:4px 6px}.plcBlock code{font-size:.875rem;margin-left:auto;color:#5b7184;white-space:nowrap}
+.plcNav{scroll-margin-top:80px}.plcNav select{flex:1;min-width:20px;overflow:hidden}.plcCaption{justify-content:flex-start;border-bottom:1px solid #dee7ed;padding:10px 12px;line-height:1.5;font-weight:600}
+#plcRung,.plcTest{border-radius:10px;border:1px solid #dbe6eb;overflow:hidden;margin:12px 0}.plcChart,.plcCall{background:#f7fafc radial-gradient(#dae4ea .7px,transparent .9px) 0 0/14px 14px;overflow:auto;max-height:400px}.plcChart svg{display:block;margin:auto;max-width:none}
+.plcCall{display:grid;grid-template-columns:1.45fr 1fr;gap:0;padding:10px;overflow-wrap:anywhere}
+.plcCall h3{grid-column:1/-1;padding:10px;border:1px solid #b1cec7;background:#e1f3ef;color:#15665d}
+.plcCall>div{padding:12px;border:1px solid #d5e1e9;background:#ffffffd6;font: .89rem/1.6 Consolas,monospace}
+.plcPin{display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px dotted #d3e2e8;padding:5px 0}
+.plcPin span{color:#516b84}.plcPin em,.plcOn{color:#00826c;font-weight:700}
+#plcRung .plcSmall{padding:0 12px}
+.plcTest{padding:14px;line-height:1.6}.plcTest summary,.plcForm summary{color:#006e60}
+.plcSignals,.plcFields{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr))}
+.plcSignals>label,.plcSignals>div{background:#f2f7fa;padding:8px;font-size:.9rem;border-radius:5px}.plcSignals input[type=number]{width:84px}.plcSignals input[type=checkbox]{accent-color:#00796a;width:19px;height:19px;flex-shrink:0}.plcFields label{display:grid;font-size:.9rem;gap:6px}
+.plcForm h3,.plcForm details,.plcFields{margin:14px 0}
+#plcJson{width:100%;border:1px solid #bacfd7;border-radius:8px;padding:9px;font: .94rem/1.54 Consolas,monospace}
+#gPanels{gap:17px}#gExamples button:last-child{background:#e1f3f0;color:#006f61;border-color:#97cec4}
+@media(max-width:590px){.plcButtons,.plcNav{gap:5px}.plcButtons button{padding:0 7px;font-size:.875rem}.plcButtons .ico{display:none}.plcButtons select{max-width:100px}.plcHeading{gap:4px}.plcBand{gap:6px;padding:10px;font-size:.9rem}.plcCall{padding:5px}.plcCall>div{padding:7px}.plcNav select{font-size:.875rem}.plcFields{grid-template-columns:1fr 1fr}#gPanels{gap:13px}.plcNav button{padding:0 7px}}
