@@ -17,7 +17,7 @@ function editPoint(line,k){
 }
 function settings(){
  modal('工程与设备设置','<div class="form">'+field('title','工程名称',p.title,36,'span')+
- p.units.map((u,i)=>'<h3 class="span">泵位 '+u.line+' · '+(u.auto?'高启低停 + 按钮':'按钮启停')+'</h3>'+field('nm'+i,'设备名称',u.name,28,'span')+field('id'+i,'位号',u.id,16)+'<label>所属控制器<select id="plc'+i+'">'+opts(['PLC1','PLC2','PLC3'],u.station)+'</select></label>').join('')+'</div><p class="hint">位号变更将同步替换变量名中原有的位号前缀。修改台数、控制类型或仪表时，请重新输入指令生成。</p>',()=>{
+ p.units.map((u,i)=>'<h3 class="span">泵位 '+u.line+' · '+(u.auto?'高启低停 + 按钮':'按钮启停')+'</h3>'+field('nm'+i,'设备名称',u.name,28,'span')+field('id'+i,'位号',u.id,16)+'<label>所属控制器<select id="plc'+i+'">'+opts(Array.from({length:32},(_,i)=>'PLC'+(i+1)),u.station)+'</select></label>').join('')+'</div><p class="hint">位号变更将同步替换变量名中原有的位号前缀。修改台数、控制类型或仪表时，请重新输入指令生成。</p>',()=>{
   const nx=dupe(p);nx.title=$('title').value.trim();if(!nx.title)throw Error('请填写工程名');
   nx.units.forEach((u,i)=>{let old=u.id;u.name=$('nm'+i).value.trim();u.id=$('id'+i).value.trim();u.station=$('plc'+i).value;
    if(!u.name)throw Error('设备名称不能为空');
@@ -25,12 +25,12 @@ function settings(){
   });setProject(nx,false);say('设备信息已同步')
  },'保存设置')
 }
-function generate(){
- let nx=parseInstruction($('prompt').value.trim(),p.title),errs=check(nx);
+function generate(nx){
+ if(!nx)nx=parseInstruction($('prompt').value.trim(),p.title);
+ let errs=check(nx);
  if(errs.length)throw Error(errs[0]);
- let card=nx.units.map(u=>'<div class="tagbox"><span>'+esc(u.id)+'</span><span>'+u.station+'</span><span>'+u.points.length+' 点</span><span>'+(u.auto?'高启低停 + 按钮':'按钮启停')+'</span></div>').join('');
- let analogs=nx.units[0].points.filter(t=>t.kind==='AI').map(t=>t.label);
- modal('核对生成内容',card+'<p>模拟量采集　'+(analogs.join('、')||'无')+'</p><p class="fileNote">各泵独立运行。停止、故障或许可消失时撤销命令。启动请求须先释放再触发。运行反馈仅显示，不参与超时判断。</p>'+
+ let card=nx.units.map(u=>'<div class="checkRow"><div><strong>'+esc(u.id)+'　'+esc(u.name)+'</strong><span>'+esc(u.station)+'　'+u.points.length+' 点</span></div><p>'+(u.auto?'高启低停 + 按钮':'按钮启停')+'　采集'+(u.points.filter(t=>t.kind==='AI').map(t=>esc(t.label)).join('、')||'项为空')+'</p></div>').join('');
+ modal('核对生成内容','<p class="summaryText"><b>'+(nx.origin==='model'?'AI 结构化方案':'本机规则')+'</b>　'+nx.units.length+' 台泵　'+new Set(nx.units.map(u=>u.station)).size+' 台 PLC　'+flat(nx).length+' 点</p><div class="checkList">'+card+'</div>'+'<p class="fileNote">各泵独立运行。停止、故障或许可消失时撤销命令。启动请求须先释放再触发。运行反馈仅显示，不参与超时判断。</p>'+
  (nx.warnings.length?'<div class="warning">'+nx.warnings.map(esc).join('<br>')+'</div>':'')+
  '<p class="hint">仅生成以上规则，未识别的内容不会进入程序。应用后按模板重建当前点位和地址，可撤销一步。</p>'+btn('download:json','先备份当前工程','download','small'),()=>{
   setProject(nx);say('已生成 '+nx.units.length*7+' 个梯形图网络和 '+flat(nx).length+' 个点位')
@@ -62,7 +62,7 @@ function exDialog(){
  option('download:all','完整工程草案 · ZIP','梯形图、博途 XML / SCL、Excel、组态和三维方案','folder')+
  option('download:book','工程点表 · Excel','设备、点位、DIO、模拟量、WinCC、组态王、报警、绑定和复核','table')+
  option('download:json','可编辑工程 · JSON','重新导入本工作台，继续编辑','file')+
- option('download:plan','PumpStudio 三维方案 · JSON','原三台 PLC 版可打开，IP 为示例，未指定采集节点','cube')+
+ option('download:plan',p.units.length>3?'PumpStudio 分组三维方案 · ZIP':'PumpStudio 三维方案 · JSON','每三台一份 JSON。组内站号限 PLC1 至 PLC3，原站号见站名。IP 为示例','cube')+
  option('download:lad','当前设备梯形图 · SVG',esc(current().id)+' 的 7 个网络，可在浏览器中打开','ladder')+
  option('download:hmi','当前组态画面 · SVG','保留当前仿真状态和设备变量标记','hmi')+
  '<p class="hint">导出文件含点位信息，请妥善保管。博途交换草案按 V18 格式示例生成，未经厂商软件导入或编译。请勿在正式工程中试导。</p>')
@@ -72,7 +72,8 @@ function download(kind){
  let title=p.title.replace(/[\\/:*?"<>|]/g,'_'),name,bytes,mime='application/octet-stream';
  if(kind==='all'){bytes=Pack.zip(projectFiles(p,states));name=title+'-工程草案.zip';mime='application/zip'}
  if(kind==='book'||kind==='sample'){let obj=sections(p);bytes=asBook(kind==='book'?obj:{'点位总表':obj['点位总表']});name=title+(kind==='book'?'-工程点表':'-点位模板')+'.xlsx';mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}
- if(kind==='json'||kind==='plan'){bytes=JSON.stringify(kind==='json'?p:pumpPlan(p.units),null,2);name=title+(kind==='json'?'-工作台工程':'-三维泵房')+'.json';mime='application/json'}
+ if(kind==='plan'&&p.units.length>3){bytes=Pack.zip(groupFiles(p.units));name=title+'-分组三维方案.zip';mime='application/zip'}
+ else if(kind==='json'||kind==='plan'){bytes=JSON.stringify(kind==='json'?p:pumpGroups(p.units)[0],null,2);name=title+(kind==='json'?'-工作台工程':'-三维泵房')+'.json';mime='application/json'}
  if(kind==='lad'||kind==='hmi'){name=title+(kind==='lad'?'-'+current().id+'-梯形图':'-组态画面')+'.svg';bytes=kind==='lad'?ladderSheet(current()):HMI.svg(p,states);mime='image/svg+xml'}
  if(kind==='csv'){let key=['WinCC通用变量','组态王通用变量','画面对象'][viewIndex];name=key+'.csv';bytes=Pack.csv(sections(p)[key]);mime='text/csv;charset=utf-8'}
  if(!bytes)throw Error('未生成文件');
@@ -80,11 +81,16 @@ function download(kind){
  if($('modal').open)$('err').innerHTML='<span style="color:var(--teal)">已生成 '+esc(name)+'</span>';else say('已生成 '+name);
 }
 function help(){
- modal('试用说明','<div class="paper"><h3>从一句话开始</h3><p>选一个示例，修改台数、分站、启停方式和仪表，点“生成工程”。本机用固定规则识别 1 至 3 台泵，支持按钮启停和高启低停。先看生成摘要，逐项核对。</p><h3>做一次仿真</h3><p>在梯形图页选择泵。先点模拟停止，取消高液位后再点模拟启动。模拟故障会撤销命令。清故障后需新的启动请求。取消“模拟反馈跟随命令”，可单独测试有命令、无反馈。</p><h3>换成自己的变量</h3><p>点图里的触点、线圈或点表编辑。也可导入点表批量替换。所有单位共用一套信号定义，M 位表示程序内部记忆。一个网络就是梯形图中的一段逻辑。SCL 是同一段控制逻辑的文字写法。</p><h3>打开三维方案</h3><p>下载三维方案，在原 PumpStudio 三台 PLC 版的方案菜单打开。只传递布局、信号和地址，不传输实时值。图形加速不可用时显示二维示意。</p><h3>工程边界</h3><p>所有模拟值均为示例。各输入用 1 表示有效，M 位应为非保持且初值为 0。无超时、急停、安全回路、故障锁存、主备轮换或现场控制。通用变量表和 SVG 预览不含 WinCC、组态王原生工程。编译、硬件组态、联锁与验收需另行核对。</p><h3>分享与保存</h3>点“分享”可复制公开网址或保存二维码。标准版显示三维模型，轻量版先显示二维。两个入口都只分享网页。<p>当前工程保存在本浏览器。换设备或清理数据前请先导出工程 JSON。请用脱敏样例试用，真实点表应在获准的内网本机处理。</p></div>')
+ modal('排水专用说明','<div class="paper">'+(location.protocol==='https:'?'<a href="manual.pdf" rel="noopener" target="_blank">查看 10 页图文说明书（PDF）</a>':'')+'<h3>从一句话开始</h3><p>选一个示例，修改台数、分站、启停方式和仪表，点“生成工程”。本机用固定规则识别 1 至 32 台独立排水泵，支持按钮启停和高启低停。先看生成摘要，逐项核对。</p><h3>AI 解析</h3><p>点“API 设置”，选择服务商并核对地址。填写密钥后点“读取模型”，选择对话模型并测试。也能手填准确的模型 ID。可加密保存在本机。点“AI 解析”后核对发送内容和接收方。模型逐泵整理需求，模板生成梯形图和程序草案。生成前先备份，未列出的规则不会生效。用 AI 做过逐泵配置后，再点“生成工程”将按本机统一模板重建，请优先修改已有工程。</p><h3>做一次仿真</h3><p>在梯形图页选择泵。先点模拟停止，取消高液位后再点模拟启动。模拟故障会撤销命令。清故障后需新的启动请求。取消“模拟反馈跟随命令”，可单独测试有命令、无反馈。</p><h3>换成自己的变量</h3><p>点图里的触点、线圈或点表编辑。也可导入点表批量替换。AI 方案允许各台泵使用不同启停方式和采集项，M 位表示程序内部记忆。一个网络就是梯形图中的一段逻辑。SCL 是同一段控制逻辑的文字写法。</p><h3>打开三维方案</h3><p>下载三维方案，在原 PumpStudio 三台 PLC 版的方案菜单打开。超过三台先解压，再按每组三台分别打开 JSON。三维站号按组映射为 PLC1 至 PLC3，原站号见站名和组内站号对照表。只传递布局、信号和地址，不传输实时值。图形加速不可用时显示二维示意。</p><h3>工程边界</h3><p>所有模拟值均为示例。各输入用 1 表示有效，M 位应为非保持且初值为 0。无超时、急停、安全回路、故障锁存、主备轮换或现场控制。通用变量表和 SVG 预览不含 WinCC、组态王原生工程。编译、硬件组态、联锁与验收需另行核对。</p><h3>分享与保存</h3>点“分享”可复制公开网址或保存二维码。标准版显示三维模型，轻量版先显示二维。两个入口都只分享网页。<p>当前工程保存在本浏览器。换设备或清理数据前请先导出工程 JSON。请用脱敏样例试用，真实点表应在获准的内网本机处理。</p>'+(location.protocol==='https:'?'<p><a href="/v1/index.html" target="_blank" rel="noopener">打开 1.0 三泵版</a></p>':'')+'</div>')
 }
 function action(name){
  let [k,x,y]=name.split(':');
  switch(k){
+ case 'g':Studio.act(x,y);break;
+ case 'retryAI':mineModel.start(x).catch(error);break;
+ case 'apiConfig':case 'swapYlai':case 'checkLine':case 'getModels':case 'apiTest':case 'runTest':case 'apiClear':case 'apiLock':mineModel.action(k);break;
+ case 'model':mineModel.start().catch(error);break;
+ case 'pastePlan':pastePlan();break;
  case 'share':showLink($('toggle3d').textContent.includes('三维'));break;
  case 'linkView':showLink(+x);break;
  case 'copyLink':copyDesk();break;
@@ -100,7 +106,7 @@ function action(name){
  case 'large':document.body.classList.toggle('bigSim');break;
  case 'settings':settings();break;
  case 'help':help();break;
- case 'examples':modal('选择指令示例',examples.map((s,i)=>option('example:'+i,['三泵分站 · 高启低停','单泵手动 · 指定地址','双泵共站 · 液位控制','单泵指定 PLC'][i],s,'terminal')).join('')+'<p class="hint">示例只会填入指令框，点“生成工程”后再核对。</p>');break;
+ case 'examples':modal('选择指令示例',examples.map((s,i)=>option('example:'+i,['三泵分站 · 高启低停','单泵手动 · 指定地址','双泵共站 · 液位控制','单泵指定 PLC','五泵共站 · 高启低停','八泵分站 · 高启低停'][i],s,'terminal')).join('')+'<p class="hint">示例只会填入指令框，点“生成工程”后再核对。</p>');break;
  case 'example':$('prompt').value=examples[x];closeBox();review();$('prompt').focus();break;
  case 'generate':generate();break;
  case 'point':editPoint(+x,y);break;
@@ -129,7 +135,7 @@ document.addEventListener('change',e=>{if(e.target.dataset.sim)simulate(e.target
 $('prompt').oninput=review;
 $('prompt').onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){try{generate()}catch(e){error(e)}}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').open)document.body.classList.remove('bigSim')});
-try{let raw=localStorage.getItem(storageKey);if(raw){p=restore(JSON.parse(raw));initial=false}}catch{say('浏览器缓存不可用，已显示本机示例。')}
+try{let raw=localStorage.getItem(storageKey)||localStorage.getItem('mine-auto.share.v1');if(raw){p=restore(JSON.parse(raw));initial=false}}catch{say('浏览器缓存不可用，已显示本机示例。')}
 if(!p)p=parseInstruction(examples[0]);
-$('prompt').value=p.input;resetSim(initial);render();openView(useLight());
+$('prompt').value=p.input;resetSim(initial);render();
 function openView(flatMode){$('plant').src=flatMode?'viewer/light.html#flat':'viewer/index.html'}

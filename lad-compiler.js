@@ -68,7 +68,8 @@ function prepare(plan){
        list(m.units,2,32,'轮换组需包含 2～32 台设备').forEach(u=>{shape(u,'available out');si(u.available);so(u.out)});
        ok(Number.isInteger(m.duty)&&m.duty>=1&&m.duty<=m.units.length,'运行台数必须在设备数量范围内');break;
      case 'sequence':{
-       shape(m,common+'start stop fault done trip steps');
+       shape(m,common+'start stop fault done trip steps holdLast timedFromEntry');
+       for(const k of ['holdLast','timedFromEntry'])if(k in m)ok(typeof m[k]==='boolean','顺控选项应为布尔值');
        si(m.start);si(m.stop);si(m.fault);so(m.done);so(m.trip);
        const commands=new Set();
        list(m.steps,2,32,'顺控需有 2～32 个步骤').forEach((s,i)=>{
@@ -77,10 +78,11 @@ function prepare(plan){
         list(s.outputs,0,64,'每一步都要列出完整的动作，空步填 []').forEach(v=>commands.add(v));
         if(s.advance)si(s.advance);
         millis(s.holdMs,true);millis(s.timeoutMs,true);
-        ok(s.advance||s.holdMs>0,'第 '+(i+1)+' 步应有反馈信号或正延时');
+        if(m.holdLast&&i===m.steps.length-1)ok(!s.advance&&!s.holdMs&&!s.timeoutMs&&!s.jumpIf&&!s.jumpTo,'保持末步不使用跳转或计时');
+        else ok(s.advance||s.holdMs>0,'第 '+(i+1)+' 步应有反馈信号或正延时');
         ok(s.timeoutMs===0||s.timeoutMs>s.holdMs,'第 '+(i+1)+' 步超时时间须大于确认延时');
         if(s.jumpIf!=null||s.jumpTo!=null){
-         si(s.jumpIf);ok(Number.isInteger(s.jumpTo)&&s.jumpTo>0&&s.jumpTo<=m.steps.length&&s.jumpTo!==i+1,'跳步目标不合法');
+         ok(!m.timedFromEntry&&!m.holdLast,'从进入步开始计时或末步保持时不支持跳步');si(s.jumpIf);ok(Number.isInteger(s.jumpTo)&&s.jumpTo>0&&s.jumpTo<=m.steps.length&&s.jumpTo!==i+1,'跳步目标不合法');
         }
        });commands.forEach(so);break
      }
@@ -182,13 +184,17 @@ function compile(plan,station){
      const acts=new Map();
      steps.forEach((s,i)=>{
        const key='S'+(i+1),a=active[i];
-       const conditions=[a,run,flip(stop)];if(s.advance)conditions.push(sym(s.advance));
+       const entry=m.timedFromEntry&&!s.advance&&s.holdMs?rung('进入或保持步骤 '+(i+1),id(key+'Active'),[[a],...incoming[i]]):a;
+       const conditions=[entry,run,flip(stop)];if(s.advance)conditions.push(sym(s.advance));
+       if(m.holdLast&&i===n-1)incoming[i].push([a]);
+       else {
        const ready=s.holdMs?hold(key+'Confirm',conditions,s.holdMs):AND(key+'Ready',...conditions);
        if(s.timeoutMs)alarms.push([hold(key+'Guard',[a,run,flip(stop)],s.timeoutMs)]);
        const advance=AND(key+'Move',a,ready);
        incoming[i].push([a,'!'+advance]);
        if(s.jumpIf){incoming[s.jumpTo-1].push([advance,sym(s.jumpIf)]);incoming[i+1].push([advance,flip(sym(s.jumpIf))])}
        else incoming[i+1].push([advance]);
+       }
        for(const out of new Set(s.outputs)){
          if(!acts.has(out))acts.set(out,[]);
          acts.get(out).push([a]);
@@ -196,9 +202,12 @@ function compile(plan,station){
      });
      rung('故障与步超时锁存，复位优先',trip,alarms.map(b=>['!ResetReq',...b]));
      const pass=AND('StepPermit',run,flip(stop),'!'+trip);
-     const next=incoming.map((branches,i)=>rung(i===n?'完成脉冲':'下一步 · '+steps[i].name,i===n?done:id('Next'+(i+1)),branches.map(b=>[pass,...b])));
+     if(m.holdLast)incoming[n].push([id('Next'+n),flip(active[n-1])]);
+     const next=incoming.map((branches,i)=>rung(i===n?(m.holdLast?'到达末步脉冲':'完成脉冲'):'下一步 · '+steps[i].name,i===n?done:id('Next'+(i+1)),branches.map(b=>[pass,...b])));
      active.forEach((a,i)=>rung('提交步骤 '+(i+1)+' · '+steps[i].name,a,[[next[i]]]));
      for(const [k,rows] of acts)rung('当前步骤动作 '+k,vars[k],rows.map(b=>[pass,...b]));
+     if(m.holdLast)notes.push(m.name+' 进入末步时完成标志亮一拍，末步保持到停止、故障或失去许可。');
+     if(m.timedFromEntry)notes.push(m.name+' 无反馈的纯延时步在发出该步请求时开始计时。');
      notes.push(m.name+' 每拍最多转移一步。停机或故障清除步骤，步超时优先于同时到达的反馈。完成信号维持一个扫描周期。');
      break
     }
@@ -307,7 +316,7 @@ function files(spec,plan){
  '各参数在新实例 DB 使用块静态变量初始值，需逐项核实。确认目标 CPU 容量、定时范围、编译诊断、各状态转移与设备响应。',
  'MA_PID 为离散位置式算法，非厂商 PID_Compact。Ki 按秒积分、Kd 按秒微分。若含 PID，先检查采样、量程、方向、上下限和手动输出，禁止直接沿用演示值。',...notes,
  '项目待确认事项',...plan.questions,...pending.map(r=>'第 '+r.index+' 条 · '+r.reason),
- '定时动作只在扫描时更新，实际生效时间有扫描周期误差。步骤确认和超时从进入步骤后的第一次扫描开始计时。每个周期内最多一次轮换。',
+ '定时动作只在扫描时更新，实际生效时间有扫描周期误差。除标注从发令开始的纯延时步外，步骤确认和超时从进入步骤后的第一次扫描开始计时。每个周期内最多一次轮换。',
  '未映射需求和其他站的内容见需求与网络.csv。若该行没有网络，不能按已实现处理。'
  ].join('\r\n\r\n');
  return out;

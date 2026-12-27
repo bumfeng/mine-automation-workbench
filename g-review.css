@@ -1,0 +1,37 @@
+#draftAutoLine,.dTop,.dConfig,.dAct,#dChain{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#draftAutoLine{margin:10px 0 0;color:#466177;font-size:.88rem;gap:7px}
+#draftAutoLine input{width:17px;height:17px;margin:0;accent-color:#007966}
+#draftProgress{font-size:.94rem;color:#096752;padding:8px 0 0}
+#draftProgress.attention,.dWarn{color:#855018}
+#draftReview{border:1px solid #c7dcd9;border-radius:12px;background:#fff;padding:15px 17px;color:#173248;line-height:1.55;margin-top:13px;scroll-margin-top:68px}
+#draftReview[hidden],#draftReview [hidden],#draftProgress[hidden]{display:none!important}
+.dTop b{display:flex;align-items:center;gap:7px;font-size:1.04rem}.dTop .ico{color:#007967}
+.dTop span,#draftAutoLine span,#dChain small{font-size:.88rem;color:#526e80}
+#draftReview p{margin:8px 0;font-size:1rem}
+#draftReview p.dWarn{background:#fff8e9;margin:10px 0;padding:7px 11px;border-radius:6px;font-size:.89rem;line-height:1.65}
+#draftReview details{font-size:.92rem;color:#425d71;margin:8px 0}#draftReview summary{cursor:pointer;color:#006f60;font-weight:550}
+#dChain{gap:5px;margin:13px 0;flex-wrap:nowrap;overflow-x:auto}
+#dChain>span{display:grid;gap:3px;white-space:nowrap;flex:1;min-width:max-content;padding:9px 12px;border-radius:7px;background:#e9f6f3;border-left:3px solid #11816f}
+#dChain b{font-size:1rem;color:#046756}#dChain small{font-size:.88rem}
+#draftReview .dConfig{align-items:end}.dConfig label,.dExtra{display:grid;gap:4px;font-weight:500;font-size:.9rem;color:#3a586d;min-width:0}.dExtra{margin:9px 0}
+.dExtra textarea{font-size:1rem;padding:10px;height:auto;max-width:100%;resize:vertical}
+#draftReview .dConfig input,#draftReview .dConfig select{height:39px;max-width:100%;padding:6px 10px;border-radius:7px;font-size:1rem;color:#19364a;background-color:white;border:1px solid #bbced8}
+#draftReview .dConfig select{padding-right:26px}
+#draftGap{width:108px}#draftOrder{width:180px}
+#draftReview button{min-height:38px;font-size:.93rem}
+#draftNote:not(:empty){margin-top:10px;white-space:pre-line;font-size:.96rem;background:#eaf7f4;color:#115f56;padding:10px 12px;border-radius:7px;font-variant-numeric:tabular-nums}
+#draftReview input:focus,#draftReview select:focus{outline:2px solid #067465;outline-offset:1px}
+@media(max-width:650px){
+ #draftReview{padding:12px;margin-top:9px}
+ .dTop{gap:4px}.dTop>span{order:4;flex-basis:100%}
+ #draftAutoLine span{display:none}
+ #draftReview .dConfig{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(90px,1fr);gap:8px}
+ #draftReview .dConfig input,#draftReview .dConfig select{width:100%}
+ #draftReview .dConfig>button{height:39px}
+ .dAct{gap:7px}.dAct button{padding:0 10px}
+ #dChain>span{padding:7px 8px}
+ #dChain b{font-size:.95rem}
+ #dChain small{font-size:.83rem}
+ #modal .gModel textarea{font-size:1rem}
+ #modal .footBtn{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+}

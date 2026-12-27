@@ -110,7 +110,7 @@ function logic(plan, spec) {
             (n.out === prefix + 'Ready' || n.out === prefix + 'Confirm_IN')) + 1;
           add(name + ' · 第 ' + j + ' 步 ' + show(s.name), incoming.join('，或'),
             outputs.join('、') || '本步不发出动作请求',
-            when + ' 后，' + next + '。' + stop, first || b.first, last || b.last);
+            (m.holdLast&&j===steps.length?'进入末步时 '+signal(m.done)+' 亮一拍，保持本步请求至停止或故障。':when + ' 后，' + next + '。') + stop, first || b.first, last || b.last);
         }
         break;
       }

@@ -2,8 +2,8 @@
 const mineModel=(()=>{
  let active=null, saved=false, seq=0, busy;
  let requested=new URLSearchParams(location.search).get("setup")==="ylai";
- const onWeb=location.protocol==='https:'||location.hostname==='127.0.0.1';
- const allowed=()=>onWeb||location.protocol==='file:'||['127.0.0.1','localhost'].includes(location.hostname);
+ const onWeb=false; // Static site and portable file use direct connections only.
+ const allowed=()=>location.protocol==='https:'||location.protocol==='file:'||['127.0.0.1','localhost'].includes(location.hostname);
  const presets=apiProtocol.presets, vault=window.ModelVault;
  function refresh(){
    const pill=$('apiSwitch');if(!pill)return;
@@ -12,6 +12,7 @@ const mineModel=(()=>{
    pill.classList.toggle('ready',!!active);pill.classList.toggle('locked',!active&&vault.has());
    const hint=$('apiHint');
    if(hint)hint.textContent=active?active.model:state;
+   if($('sApi'))$('sApi').textContent='API 设置 · '+state;
    if($('gApi')){$('gApi').title=active?active.model:state;$('gApi').classList.toggle('ready',!!active);$('gApi').classList.toggle('locked',!active&&vault.has());$('gApiState').textContent=state}
  }
  function clearForm(){
@@ -20,7 +21,7 @@ const mineModel=(()=>{
  function forget(){
   clearForm();seq++;busy?.abort();busy=null;
  }
- function stop(){forget();active=null;saved=false;refresh()}
+ function stop(){cancelBackground();forget();active=null;saved=false;refresh()}
  $('modal').addEventListener('close',()=>{if(!$('modal').open){confirmAction=null;forget()}});
  window.addEventListener('pagehide',()=>{stop();if($('modal').open)$('modal').close()});
  window.addEventListener('pageshow',refresh);
@@ -81,7 +82,7 @@ const mineModel=(()=>{
    const vendor=$('myVendor');
    function routeText(){
      const middle=vendor.value!=='custom'&&!directOnly;
-     $('howRoute').textContent=middle?'本站中转 · 读取模型和解析时，密钥经本站转发至 '+new URL(presets[vendor.value][1]).hostname+'，本站不保存密钥。':'浏览器直连 · 服务商须允许跨域访问。读取模型时只向所填地址发送密钥，不发送工程。';
+     $('howRoute').textContent=middle?'本站中转 · 读取模型和解析时，密钥经本站转发至 '+new URL(presets[vendor.value][1]).hostname+'，本站不保存密钥。':'本版由浏览器直接连接模型，服务商须允许跨域访问。读取模型时只向所填地址发送密钥，不发送工程。';
      $('myURL').readOnly=vendor.value!=='custom';
      $('lineCheck').hidden=!(middle&&vendor.value==='ylai');
      $('quickSwitch').hidden=true;
@@ -254,7 +255,7 @@ const mineModel=(()=>{
  }
  async function invoke(c,text,mode,ctrl,max,phase){
    if(!c.admin)checkConfig(c);
-   if(!text.trim()||text.length>(mode==='pump'?4000:12000))throw Error('请核对输入内容长度。');
+   if(!text.trim()||text.length>(mode==='pump'?4000:mode==='revise'?24000:mode.startsWith('sema')?62000:12000))throw Error('请核对输入内容长度。');
    if(c.apiKey&&text.includes(c.apiKey)||/\bsk-[a-zA-Z0-9._-]{14,}/.test(text))throw Error('请从说明中移除密钥。');
    const remote=c.route!=='direct';
    const timer=setTimeout(()=>ctrl.abort(),(max+(remote?6:0))*1000);
@@ -309,6 +310,40 @@ const mineModel=(()=>{
     }finally{status.stop();if(token===seq)controls.forEach(b=>b.disabled=false)}
    }catch(e){if(target.isConnected&&(token===undefined||token===seq)){target.textContent=e.message+'（用时 '+sec(start)+' 秒）';target.className='apiInfo apiFail';target.scrollIntoView({block:'nearest'})}}
  }
+  let bgController
+ function cancelBackground(){bgController?.abort();bgController=null}
+ function client(){const selected=active;return active?{name:destination(active)+' · '+serviceName(active),model:active.model,match:()=>!!active&&active===selected}:null}
+ const sameClient=token=>!!token&&token.match()
+ async function checked(c,text,mode,ctrl,max,phase,repair){
+    let plan=await invoke(c,text,mode,ctrl,max,phase)
+    if(mode!=='open'||ctrl.signal.aborted)return plan
+    const issue=MineDraft.assess(plan,text)
+    if(!issue||MineDraft.parse(text))return plan
+    repair()
+    const source=OpenLogic.split(text).map((s,i)=>(i+1)+'. '+s).join('\n')
+    const extra=JSON.stringify({requirements:source,diagnostic:issue})
+    try{
+      const fixed=await invoke(c,extra,'revise',ctrl,max,phase)
+      if(!MineDraft.assess(fixed,text))return fixed
+      if((!plan.devices?.length||plan.unstructured)&&fixed.devices?.length)return fixed
+      return plan
+    }catch(e){
+      if(ctrl.signal.aborted)throw e
+      if(plan&&typeof plan==='object')return {...plan,_revisionError:'自动补写未完成。'+e.message}
+      throw e
+    }
+ }
+ async function background(token,text,repair){
+   if(!sameClient(token))throw Error('模型设置有变化，请重新开启。')
+   cancelBackground()
+   const ctrl=bgController=new AbortController()
+   try{
+    const plan=await checked(active,text,'open',ctrl,limit,()=>{},repair)
+    if(ctrl.signal.aborted||!sameClient(token))throw Error('已停止本次分析。')
+    return plan
+   }finally{if(bgController===ctrl)bgController=null}
+ }
+
  const modeTitle={pump:'排水专用解析',open:'AI 生成程序',advice:'AI 自由分析'};
  const inputFor=mode=>$(mode==='pump'?'prompt':'gInput').value.trim();
  function reviewSend(mode='pump',admin=null){
@@ -317,16 +352,16 @@ const mineModel=(()=>{
    if(!c)return settings();
    if(!admin&&text.includes(c.apiKey)||/\bsk-[a-zA-Z0-9._-]{14,}/.test(text))throw Error('请先移除说明中的密钥。');
    const title=modeTitle[mode];
-   const how=mode==='pump'?'排水模式只生成独立泵模板。涉及其他工艺或复杂逻辑，请切到通用工程。':mode==='open'?'模型根据原文提出程序定义和预期结果，网页在本地生成梯形图并逐拍对照。请核对未覆盖的要求。':'按你指定的范围自由作答。只生成文字分析，原工程保持不变。';
+   const how=mode==='pump'?'排水模式只生成独立泵模板。涉及其他工艺或复杂逻辑，请切到通用工程。':mode==='open'?'先提取工艺、提出程序和预期结果，再自动检查。若没有形成可用逻辑，会将原文及检查提示再发送一次补写，最多调用两次。简单顺启可以直接用已标明的本机试算值。':'按你指定的范围自由作答。只生成文字分析，原工程保持不变。';
    const who=admin?'管理员接口 · '+esc(c.host):destination(c)+' · '+esc(serviceName(c));
-   modal(title,'<div class="aiPanel"><b>'+who+'　'+esc(c.model)+'</b><p>'+how+'</p><div class="aiText">'+esc(text)+'</div>'+waitBox('reviewLimit')+'<p>仅发送上面的文字和分析要求，可能计费。请先脱敏。'+(c.route==='direct'||admin?'':'个人密钥经本站转发。')+'</p>'+btn('apiConfig','API 设置','gear','small')+'</div>',async()=>{
+   modal(title,'<div class="aiPanel"><b>'+who+'　'+esc(c.model)+'</b><p>'+how+'</p><div class="aiText">'+esc(text)+'</div>'+waitBox('reviewLimit')+'<p>按上述范围发送，可能计费。请先脱敏。'+(c.route==='direct'||admin?'':'个人密钥经本站转发。')+'</p>'+btn('apiConfig','API 设置','gear','small')+'</div>',async()=>{
     if((!admin&&active!==c)||text!==inputFor(mode)){error(Error('配置或说明已改变，请重新核对。'));return}
     const max=Number($('reviewLimit').value);rememberWait(max);
     const token=++seq,ctrl=busy=new AbortController(),start=Date.now();
-    modal(title,'<div class="aiPanel"><b id="myWait" role="status"></b><div class="gPulse"></div><p>可关闭窗口停止等待。服务商可能已接收请求并计费，工作台不会自动重试。</p>'+btn('close','停止等待','','small')+'</div>');
+    modal(title,'<div class="aiPanel"><b id="myWait" role="status"></b><div class="gPulse"></div><p>可关闭窗口停止等待。服务商可能已接收请求并计费，网络错误不自动重试。</p>'+btn('close','停止等待','','small')+'</div>');
     const status=stopwatch($('myWait'),start,max,ctrl);
     try{
-     const plan=await invoke(c,text,mode,ctrl,max,status.stage);
+     const plan=await checked(c,text,mode,ctrl,max,status.stage,()=>{if($('myWait')){$('myWait').insertAdjacentHTML('beforebegin','<p>首次返回未通过检查，正在补写控制逻辑（第 2 次调用）。</p>')}});
      if(seq!==token||!$('myWait')||!$('modal').open)return;
      if(mode==='pump'){
       const q=buildAIProject(plan,text,p.title);
@@ -365,5 +400,19 @@ const mineModel=(()=>{
  }
  refresh();
  if(requested)document.addEventListener('DOMContentLoaded',()=>{if(!$('modal').open)settings()},{once:true});
- return {start,action,refresh,limit:()=>limit,containsKey:s=>!!active&&s.includes(active.apiKey)};
+ function sema(){
+ const c=active,wait=limit
+ if(!c)return null
+ return {name:destination(c)+' · '+serviceName(c),model:c.model,wait,async ask(mode,text,signal){
+  if(!['semareq','semacode'].includes(mode)||c!==active||signal.aborted)throw Error('已停止或接口配置已更改。')
+  const ctrl=new AbortController(),stop=()=>ctrl.abort()
+  signal.addEventListener('abort',stop,{once:true})
+  try{
+   const reply=await invoke(c,text,mode,ctrl,wait,()=>{})
+   if(typeof reply.content!=='string')throw Error('模型响应缺少正文。')
+   return reply.content
+  }finally{signal.removeEventListener('abort',stop)}
+ }}
+}
+return {client,sameClient,background,cancelBackground,hasModel:()=>!!active||vault.has(),sema,start,action,refresh,limit:()=>limit,containsKey:s=>!!active&&s.includes(active.apiKey)};
 })();

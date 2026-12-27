@@ -24,6 +24,7 @@ const Studio=(()=>{
  const build=(obj,text,source)=>({format:fmt,source,input:text,plan:normalize(obj,text)});
  const example=i=>build(samples[i].plan,samples[i].input,'本机示例 · '+samples[i].label);
  function setDoc(next,sel=5){
+   cancelDraft();
    stopLab();spec=null;if(doc)previous={doc,text:$('gInput').value,selected,voice};
    doc=next;voice=next.voice;selected=sel;filter='全部';search='';
    $('gInput').value=next.input;
@@ -32,12 +33,14 @@ const Studio=(()=>{
  }
  function back(){
    if(!previous)return;
+   cancelDraft();
    ({doc,selected,voice}=previous);$('gInput').value=previous.text;previous=null;display();say('已恢复上一步');
  }
  const clicks=(label,action,i='',cls='small')=>btn('g:'+action,label,i,cls);
  const noData=msg=>'<p class="gEmpty">'+esc(msg)+'</p>';
  function sync(){
-   const s=input(),diff=s!==doc.input;if(diff&&running){stopLab();refresh()}
+   const s=input(),diff=s!==doc.input;
+   $('draftReview').hidden=diff||!doc.input||doc.source.startsWith('本机示例');if(diff&&running){stopLab();refresh()}
    $('gSize').textContent=$('gInput').value.length+' / 12000';
    $('gLines').textContent=OpenLogic.split(s).length+' 条需求';
    $('gRecover').hidden=!diff||!doc.input;
@@ -47,10 +50,11 @@ const Studio=(()=>{
    [...$('gExamples').children].forEach((el,i)=>el.classList.toggle('chosen',!diff&&doc.source.startsWith('本机示例')&&samples[i].input===s));
  }
  function switchMode(legacy){
+   cancelDraft();
    stopLab();pump=legacy;
    document.body.classList.toggle('gOpen',!pump);document.body.classList.remove('bigSim');
    $('gOpen').setAttribute('aria-pressed',String(!pump));$('gPump').setAttribute('aria-pressed',String(pump));
-   $('gModeHint').textContent=pump?'独立泵模板与三维仿真':'设备和工艺自由定义';
+   $('gModeHint').textContent=pump?'独立泵模板与三维仿真':(location.protocol==='file:'?'离线版 V5.1 · 本机仿真':'通用版 V5.1 · 本机仿真');
    $('gFolder').hidden=pump;
    const head=document.querySelector('body>header');
    head.querySelector('button.teal').dataset.a=pump?'export':'g:export';
@@ -105,7 +109,11 @@ const Studio=(()=>{
   if($('stationSel'))$('stationSel').onchange=e=>{station=e.target.value;display()};
   paintSim();
  }
- function display(){updateLab();showPanel(selected)}
+ function display(){
+   updateLab()
+   if(spec&&!doc.source.startsWith('本机示例')){try{checklist=checks()}catch{}}
+   showPanel(selected);guide()
+ }
  function initialize(){
   signals={MasterPermit:true,ResetReq:false};
   memState=MinePLC.scan(spec,{},{...signals,ResetReq:true},cycle);
@@ -147,7 +155,7 @@ const Studio=(()=>{
  function paintSim(){
    const host=$('simulator');
    host.innerHTML='<div class="vh"><h2>'+ic('wave')+'仿真器</h2><span id="statusLive"></span><button class="slim mobileNav" data-lab="return">看梯形图</button></div>';
-   if(!spec){host.innerHTML+=empty('生成可运行的控制网络后，这里会显示模拟开关和输出。')+clicks('载入给矿示例','sample:0','play','tryit');return}
+   if(!spec){host.innerHTML+=empty(doc.input?'待上方动作条件确定后，将自动启用模拟开关。':'输入一句话即可开始，例如“三台风机顺序启动”。');return}
    const signal=p=>'<div class="signal"><div><b>'+esc(localPort(p))+'</b><code>'+esc(p.ref)+'</code></div>'+
     (p.side==='输入'?(p.type==='Bool'?'<button data-lab="in:'+p.tag+'" role="switch" aria-label="'+esc(p.name)+'" id="f'+p.tag+'" aria-checked="false"><i></i></button>':'<input id="f'+p.tag+'" aria-label="'+esc(p.name)+'" type="number" data-real="'+p.tag+'" step="any" value="0">'):
     '<button class="lamp" title="查看对应网络" data-lab="inspect:'+p.tag+'" id="f'+p.tag+'" aria-label="查看'+esc(p.name)+'"></button>')+'</div>';
@@ -191,7 +199,7 @@ const Studio=(()=>{
  }
  function programTab(){
   const view=$('gView');
-  if(!spec){view.innerHTML='<div class="noLogic"><h2>'+ic('alert')+' 暂无可仿真的程序</h2>'+empty(reason||'填写控制要求后点击“AI 生成程序”。')+clicks('检查需求','panel:0','list')+clicks('编辑方案','edit','edit')+'</div>';return}
+  if(!spec){view.innerHTML='<div class="noLogic"><h2>'+ic('list')+' 已整理需求，等待补充条件</h2>'+empty(doc.plan.questions[0]||reason||'可以直接用中文描述希望设备何时动作。')+clicks('修改要求','revise','edit')+clicks('重新分析','make','spark')+'</div>';return}
   const fb=spec.fb;
   const missing=diagnostics.length+doc.plan.questions.length;
   view.innerHTML=(missing?'<details class="notice"><summary>'+missing+' 项需复核，仿真只覆盖已生成的网络</summary>'+diagnostics.map(r=>'<p>'+r.index+' · '+esc(r.original)+'　'+esc(r.reason)+'</p>').join('')+doc.plan.questions.map(q=>'<p>'+esc(q)+'</p>').join('')+'</details>':'')+
@@ -287,7 +295,7 @@ const Studio=(()=>{
   const view=$('gView'),rows=io?PLCRows.io(doc.plan,spec):PLCRows.logic(doc.plan,spec);
   const heads=io?['信号名称','变量名','类别','类型','当前值','功能块引脚']:['动作','触发条件','执行结果','撤销或异常','关联网络'];
   const filters=io?['全部','DI','DO','AI','AO','M']:[];
-  view.innerHTML='<div class="listHeader"><b>'+rows.length+' '+(io?'个点位':'项逻辑')+'</b><div class="spacer"></div>'+clicks('编辑方案','edit','edit','slim')+clicks('下载 Excel','book','download','slim')+'</div>'+
+  view.innerHTML='<div class="listHeader"><b>'+rows.length+' '+(io?'个点位':'项逻辑')+'</b><div class="spacer"></div>'+clicks('修改要求','edit','edit','slim')+clicks('下载 Excel','book','download','slim')+'</div>'+
     (io?'<div class="filters"><input type="search" id="ioSearch" placeholder="搜索设备或信号" aria-label="搜索点位" value="'+esc(search)+'"><select id="ioFilter" aria-label="信号类型">'+filters.map(f=>'<option '+(filter===f?'selected':'')+'>'+f+'</option>').join('')+'</select></div>':'<p class="micro">所有动作受总许可和复位控制。点击网络编号可查看对应梯形图。</p>')+
     '<div class="gridScroll"><table class="labTable"><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody id="ioTable"></tbody></table></div>';
   const fill=()=>{
@@ -383,7 +391,7 @@ const Studio=(()=>{
    else if(!doc.input)view.innerHTML='<div class="noLogic"><h2>'+ic('ladder')+' 从一句话新建 PLC</h2><p>填写设备、动作和判断条件。连接 API 后点“AI 生成程序”，即可查看梯形图、逻辑表、点表与仿真器。</p>'+clicks('使用离线示例','examples','book')+clicks('手工建模','manual','edit')+'</div>';
    else if(index===5)programTab();
    else if(index===0)reviewTab(plan);
-   else if(index===1)view.innerHTML='<div class="gTools"><b>按设备梳理信号</b>'+clicks('编辑方案','edit','edit')+'</div>'+OpenDraw.diagram(plan);
+   else if(index===1)view.innerHTML='<div class="gTools"><b>按设备梳理信号</b>'+clicks('修改要求','edit','edit')+'</div>'+OpenDraw.diagram(plan);
    else if(index===2||index===6)tableLab(index===2);
    else if(index===7)verification();
    if(scroll){$('gPanels').querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'nearest'});if($('gPanels').getBoundingClientRect().top<60)$('gSummary').scrollIntoView({block:'start'})}
@@ -393,7 +401,7 @@ const Studio=(()=>{
   modal('选择示例工程','<div class="gDescription">示例直接在本机打开，不会调用 API。可用“撤销”恢复上一个工程。</div>'+samples.map((s,i)=>option('g:sample:'+i,esc(s.label),esc(s.plan.title),'ladder')).join(''))
  }
  function howTo(){
-  modal('PLC 编程与仿真','<div class="paper"><h3>先试一次故障</h3><p>在给矿联锁示例中，打开“皮带跑偏”。给矿机启动应从 1 变成 0，综合报警从 0 变成 1。绿色线段代表这一拍的导通路径，灰色代表断开。点击实时输出旁的数值，可定位网络并查看哪些条件没有满足。输入保持时，清除跑偏会恢复给矿请求。</p><h3>用自己的话生成</h3><p>点“新建 PLC”，输入工艺描述。在“API 设置”里接入已有的对话模型，读取模型后测试并保存。点“AI 生成程序”核对发送内容、接收方和等待时间。先脱敏，密钥只填在专用配置框。请求失败时保留原方案，绝不自动套用示例。</p><p>大模型按原文提出动作、设备、信号、参数和预期结果。网页根据结构化定义生成梯形图。按钮逻辑可用串并联触点，顺控支持反馈、定时和跳步，轮换支持跳过不可用设备。超出支持范围或参数缺失时请查看“需求核对”。可通过“程序参数”修改时间和 PID 参数，或在高级编辑中修改模块。</p><h3>试运行与验证</h3><p>运行连续扫描，暂停后可单步。改动开关和数值会立即多执行一拍，复位会清空输入并重新给总许可。时序横轴是模拟时间，非现场实时测量。只显示参与本站逻辑的输入。验证程序会比较各项预期和计算结果，点“查看回放”会替换当前仿真状态。也可以自己添加测试。测试通过仅代表给定用例相符，请单独复核需求缺失及故障场景。</p><h3>导出与兼容性</h3><p>点“导出博途包”下载当前站的 LAD XML、所需的定时器和 PID 的 SCL 功能块、接口与测试报告。离线导入工具针对 V18 和 S7-1200/1500。调用 OB、实例 DB、信号地址和安全回路须在测试工程中另行设计与核实，未经过博途编译，不可直接下装。<a href="/MineAuto-V18-Demo.zip" download>下载博途综合示例</a></p><p>本机工程仅在当前浏览器保存。导出 JSON 可换设备，分享链接仅分享工作台。排水三维在“排水专用”里打开。</p></div>')
+  modal('PLC 编程与仿真','<div class="paper"><h3>在电脑上离线使用</h3><p>本机试算和导出不需要联网。先导出“通用工程 · JSON”，在其他电脑或网站用“导入”继续工作。本机工程和 API 设置不会跟随网址同步。大模型分析需要联网并单独配置支持浏览器直连的接口。</p><h3>用一句话生成程序</h3><p>输入“三台风机顺序启动”，停笔后先在本机试算。点击“试跑顺控”看启动时刻，直接改间隔、启动顺序，也可改成上一台运行反馈有效后再启动。5 秒仅用于未指定时间的试算。</p><p>其他工艺可以设置 API 后点击“AI 生成程序”，或者开启“停笔后自动调用 AI”。启用后每次分析最多调用两次，只在本次标签页生效。请先对需求脱敏。直接点击“修改要求”即可用中文修正，附加开关逻辑只在高级编辑中使用。</p><h3>先试一次故障</h3><p>在给矿联锁示例中，打开“皮带跑偏”。给矿机启动应从 1 变成 0，综合报警从 0 变成 1。绿色线段代表这一拍的导通路径，灰色代表断开。点击实时输出旁的数值，可定位网络并查看哪些条件没有满足。输入保持时，清除跑偏会恢复给矿请求。</p><h3>用自己的话生成</h3><p>点“新建 PLC”，输入工艺描述。在“API 设置”里接入已有的对话模型，读取模型后测试并保存。点“AI 生成程序”核对发送内容、接收方和等待时间。先脱敏，密钥只填在专用配置框。请求失败时保留原方案，绝不自动套用示例。</p><p>大模型按原文提出动作、设备、信号、参数和预期结果。网页根据结构化定义生成梯形图。按钮逻辑可用串并联触点，顺控支持反馈、定时和跳步，轮换支持跳过不可用设备。超出支持范围或参数缺失时请查看“需求核对”。可通过“程序参数”修改时间和 PID 参数，或在高级编辑中修改模块。</p><h3>试运行与验证</h3><p>运行连续扫描，暂停后可单步。改动开关和数值会立即多执行一拍，复位会清空输入并重新给总许可。时序横轴是模拟时间，非现场实时测量。只显示参与本站逻辑的输入。验证程序会比较各项预期和计算结果，点“查看回放”会替换当前仿真状态。也可以自己添加测试。测试通过仅代表给定用例相符，请单独复核需求缺失及故障场景。</p><h3>导出与兼容性</h3><p>点“导出博途包”下载当前站的 LAD XML、所需的定时器和 PID 的 SCL 功能块、接口与测试报告。离线导入工具针对 V18 和 S7-1200/1500。调用 OB、实例 DB、信号地址和安全回路须在测试工程中另行设计与核实，未经过博途编译，不可直接下装。<a href="/MineAuto-V18-Demo.zip" download>下载博途综合示例</a></p><p>本机工程仅在当前浏览器保存。导出 JSON 可换设备，分享链接仅分享工作台。排水三维在“排水专用”里打开。</p></div>')
  }
  function labAction(name){
   const [op,k]=name.split(':');
@@ -443,7 +451,7 @@ const Studio=(()=>{
    const rows=modules.map((m,i)=>{
     if(!m||!Object.hasOwn(MinePLC.types,m.kind))return '';
     const top='<h3>'+(i+1)+'　'+esc(m.name)+'</h3>';
-    if(m.kind==='sequence')return top+(Array.isArray(m.steps)?m.steps:[]).map((s,j)=>s?'<p>'+(j+1)+'　'+esc(s.name)+'</p>'+numberSet(s,[i,'steps',j],['holdMs','timeoutMs']):'').join('');
+    if(m.kind==='sequence')return top+(Array.isArray(m.steps)?m.steps:[]).map((s,j)=>m.holdLast&&j===m.steps.length-1?'<p>末步保持至停止或故障</p>':s?'<p>'+(j+1)+'　'+esc(s.name)+'</p>'+numberSet(s,[i,'steps',j],['holdMs','timeoutMs']):'').join('');
     return top+numberSet(m,[i],m.kind==='timer'?['ms']:m.kind==='rotation'?['duty','switchMs']:['kp','ki','kd','min','max','sampleMs','sp','manual']);
    }).join('');
    modal('配置程序模块','<div class="plcForm"><p>参数只在当前工程使用。核对毫秒、信号方向和对应的实际工艺。调整后可撤销。</p>'+rows+'<details id="plcMore" '+(!modules.length?'open':'')+'><summary>高级编辑 · 修改信号、步骤和模块</summary><p>使用完整模块数组。修改此处后优先采用下方内容。可在综合示例中查看格式。</p><textarea id="plcJson" spellcheck="false" rows="12" aria-label="模块数组">'+esc(JSON.stringify(modules,null,2))+'</textarea></details></div>',()=>{
@@ -478,7 +486,7 @@ const Studio=(()=>{
  }
  function reviewTab(x){
    const issues=x.requirements.filter(r=>!r.refs.length).length;
-   $('gView').innerHTML='<div class="gTools"><h2>逐条核对</h2>'+clicks('编辑方案','edit','edit')+'</div>'+
+   $('gView').innerHTML='<div class="gTools"><h2>逐条核对</h2>'+clicks('修改要求','edit','edit')+'</div>'+
     (x.process?'<p class="gDescription">'+esc(x.process)+'</p>':'')+
     '<p class="gCaution">共 '+x.requirements.length+' 条，'+issues+' 条仅有文字或尚未对应。图表关联不代表逻辑已完整实现。</p>'+
     x.requirements.map(q=>{
@@ -493,7 +501,198 @@ const Studio=(()=>{
  function points(x){
    return x.devices.flatMap(d=>d.points.map(pt=>[d,pt,d.id+'_'+pt.id,['AI','AO'].includes(pt.io)?'REAL':'BOOL']));
  }
- function receive(value,text,kind,t){
+  let idle,writing=false,autoClient,autoTimer,live=0
+ const status=(message,warning=false)=>{
+   const host=$('draftProgress');host.hidden=!message
+   host.textContent=message;host.classList.toggle('attention',warning)
+ }
+ function cancelDraft(){
+   clearTimeout(idle);clearTimeout(autoTimer);live++
+   mineModel.cancelBackground()
+   status('')
+ }
+ function rememberDraft(next,settings){
+   if(!settings)return
+   next.sequence={mode:settings.mode,gap:settings.gap,order:settings.order}
+ }
+ function localDraft(text,config={},via='本机试算',reasonText=''){
+   protect(text)
+   const parsed=MineDraft.make(text,config);if(!parsed)return false
+   const next=build(parsed.plan,text,via)
+   rememberDraft(next,parsed.settings)
+   if(reasonText)next.explain=reasonText
+   MinePLC.compile(next.plan,next.plan.devices[0].station)
+   const isTyping=document.activeElement===$('gInput'),pos=$('gInput').selectionStart
+   const before=$('gInput').value
+   setDoc(next,5)
+   if(isTyping&&before.trim()===text){$('gInput').value=before;$('gInput').setSelectionRange(pos,pos)}
+   return true
+ }
+ function stageDraft(){
+   const text=input(),draft=MineDraft.parse(text)
+   if(!text||secret(text)||writing||pump||$('modal').open||document.body.classList.contains('semOn'))return
+   if(draft&&text!==doc.input){
+     try{localDraft(text)}catch(e){status(e.message,true)}
+   }else if(text!==doc.input){
+     const parts=OpenLogic.split(text)
+     status('已读到 '+parts.length+' 条要求。'+(mineModel.hasModel()?'点“AI 生成程序”分析，或开启停笔自动分析。':'连接 API 后可自动分析这段工艺，不用填写网络表。'))
+   }
+   if(autoClient&&mineModel.sameClient(autoClient)){
+     const token=live
+     status('即将根据新要求调用模型。继续输入可取消。')
+     autoTimer=setTimeout(async()=>{
+       if(live!==token||input()!==text||writing||$('modal').open||document.hidden||pump||document.body.classList.contains('semOn'))return status('')
+       const t=Date.now()
+       try{
+         status('AI 正在分析要求和检查控制逻辑…')
+         const v=await mineModel.background(autoClient,text,()=>{if(live===token)status('模型返回的控制逻辑不完整，正在自动补写…')})
+         if(live!==token||input()!==text)return
+         if($('modal').open||document.hidden||pump||document.body.classList.contains('semOn'))return status('页面已切换，未覆盖当前工程。')
+         status('')
+         receive(v,text,'open',Math.round((Date.now()-t)/1000),true)
+       }catch(e){if(live===token)status('自动分析未完成。'+e.message+' 当前试算和原文已保留。',true)}
+     },2400)
+   }else if(autoClient){autoClient=null;$('draftAuto').checked=false}
+ }
+ function inputDraft(){
+   cancelDraft();sync()
+   if(!input()||writing)return
+   if(secret(input())){status('请移除说明中的密钥，当前内容不会发送。',true);return}
+   if(input()===doc.input)return
+   status('正在识别工艺要求…')
+   idle=setTimeout(stageDraft,750)
+ }
+ function autoSwitch(){
+   cancelDraft()
+   const check=$('draftAuto')
+   if(!check.checked){autoClient=null;return}
+   check.checked=false
+   const client=mineModel.client()
+   if(!client){mineModel.action('apiConfig');return}
+   modal('开启停笔自动分析','<div class="aiPanel"><b>'+esc(client.name+' · '+client.model)+'</b><p>本标签页内，停止输入约 3 秒后，自动发送这次填写的要求，必要时带上检查原因补写一次。每次分析最多调用两次，服务商可能计费。请先脱敏。关闭开关、刷新或更换模型后停止自动发送。</p></div>',()=>{
+     if(!mineModel.sameClient(client))throw Error('模型设置已更改，请重新确认。')
+     closeBox();autoClient=client;check.checked=true
+     if(input()&&(input()!==doc.input||doc.sequence))idle=setTimeout(stageDraft,300)
+     say('已开启，后续修改要求将自动分析。')
+   },'开启自动分析')
+ }
+ function generate(){
+   const text=input()
+   cancelDraft()
+   if(!text)throw Error('请先写一句工艺要求。')
+   protect(text)
+   if(MineDraft.parse(text)&&!mineModel.hasModel()){
+     if(text!==doc.input||!spec||!doc.sequence)localDraft(text)
+     $('draftReview').scrollIntoView({block:'nearest'})
+     say('已在本机生成试算草案。可直接修改或试跑，未调用云端。')
+     return
+   }
+   mineModel.start('open').catch(error)
+ }
+ function editUnderstanding(){
+   if(!doc.input)return
+   const text=input()||doc.input
+   modal('用中文修改要求','<div class="gModel"><p>直接改下方句子，例如“间隔改为 8 秒”或“收到上一台运行反馈后再启动下一台”。</p><textarea id="plainChange" rows="5" maxlength="12000" aria-label="中文工艺要求">'+esc(text)+'</textarea><p>当前工艺理解</p><p>'+esc(doc.plan.process||'请补充你想让设备做的动作。')+'</p></div>',()=>{
+     const newText=$('plainChange').value.trim()
+     if(!newText)throw Error('请先写一句工艺要求。')
+     protect(newText);closeBox();cancelDraft();$('gInput').value=newText;sync()
+     if(!localDraft(newText))mineModel.start('open').catch(error)
+   },'按修改重新分析')
+ }
+ function guide(){
+   const box=$('draftReview')
+   if(!box)return
+   box.hidden=!doc.input||doc.source.startsWith('本机示例')
+   if(box.hidden){box.innerHTML='';return}
+   const x=doc.plan,parsed=doc.sequence&&MineDraft.parse(doc.input),isLocal=!!parsed&&!!spec
+   const lead=doc.explain?'<p class="dWarn">'+esc(doc.explain)+'</p>':''
+   let controls='',steps=''
+   if(isLocal){
+     const {mode,gap,order}=doc.sequence
+     const feedback=mode==='feedback'
+     controls='<div class="dConfig"><label>启动条件<select id="draftHow"><option value="delay" '+(feedback?'':'selected')+'>固定时间间隔</option><option value="feedback" '+(feedback?'selected':'')+'>上一台运行反馈</option></select></label>'+
+      '<label id="draftSecs" '+(feedback?'hidden':'')+'>间隔（秒）<input type="number" min="0.1" max="86400" step=".001" id="draftGap" inputmode="decimal" value="'+esc(gap)+'"></label>'+
+      '<label class="dOrder">启动顺序<input id="draftOrder" value="'+esc(order.join('、'))+'" maxlength="170"></label>'+clicks('应用修改','applySeq','','small')+'</div>'
+     steps='<div id="dChain">'+order.map((n,i)=>'<span><b>'+esc(n+'号'+parsed.type)+'</b><small>'+esc(i===0?'收到启动信号':feedback?'收到 '+order[i-1]+' 号反馈':'第 '+i*Math.ceil(Math.round(gap*1000)/100)/10+' 秒')+'</small></span>').join('')+'</div>'
+   }
+   const questions=x.questions.slice(isLocal?1:0).map(q=>'<li>'+esc(q)+'</li>').join('')
+   const msg=x.process||x.requirements.map(r=>r.detail).join(' ')||'已提取原文，尚需明确执行条件。'
+   const badge=spec?spec.fb.nets.length+' 个网络 · '+points(x).length+' 个点位':'还需确认动作条件'
+   const testCount=checklist.filter(q=>q.pass===true).length
+   box.innerHTML='<div class="dTop"><b>'+ic('spark')+' 我理解的需求</b><span>'+esc(badge)+'</span><div class="spacer"></div>'+clicks('修改要求','revise','edit','slim')+'</div>'+lead+
+     '<p>'+esc(msg)+'</p>'+steps+controls+
+     (isLocal?'<p class="dWarn">'+esc(x.questions[0])+'</p>':'')+
+     (questions?'<details '+(!spec?'open':'')+'><summary>需要核对的条件（'+(x.questions.length-Number(isLocal))+'）</summary><ol>'+questions+'</ol></details>':'')+
+     (!spec?'<label class="dExtra">用一句话补充或纠正理解<textarea id="draftMore" rows="2" maxlength="4000" placeholder="例如，收到启动信号后依次启动，间隔 8 秒。"></textarea></label>':'')+
+     '<div class="dAct">'+(spec?(isLocal?clicks('试跑顺控','previewSeq','play','teal'):'')+clicks(checklist.length?'查看验证 '+testCount+' / '+checklist.length:'验证程序','draftTest','check','small'):clicks('补充后重新分析','extend','','teal'))+
+     clicks('高级编辑','advanced','','slim')+'</div><div id="draftNote" role="status"></div>'
+   if(isLocal){
+    $('draftHow').onchange=()=>{$('draftSecs').hidden=$('draftHow').value==='feedback';dirty()}
+    const dirty=()=>{cancelDraft();$('draftNote').textContent='参数已更改，请点“应用修改”更新程序和验收用例。'}
+    $('draftGap').oninput=dirty;$('draftOrder').oninput=dirty
+   }
+ }
+ function applySeq(){
+   if(input()!==doc.input)throw Error('上方要求已变化，请先重新分析。')
+   const order=$('draftOrder').value.normalize('NFKC').trim().split(/[,，、\s→>/-]+/).map(Number)
+   const mode=$('draftHow').value,gap=mode==='feedback'?doc.sequence.gap:$('draftGap').valueAsNumber
+   if(doc.sequence&&JSON.stringify([mode,gap,order])===JSON.stringify([doc.sequence.mode,doc.sequence.gap,doc.sequence.order]))return
+   localDraft(doc.input,{mode,gap,order},'已修改试算')
+   $('draftNote').textContent='已更新程序、点位和验证结果。'
+ }
+ function previewSeq(){
+   applySeq()
+   if(!spec)return
+   stopLab();initialize()
+   const tag=ref=>spec.ports.find(p=>p.ref===ref)?.tag
+   const {order,type}=Object.assign({},MineDraft.parse(doc.input),doc.sequence)
+   const group=doc.plan.automation[0]
+   const start=tag(group.start)
+   signals[start]=true;advance();signals[start]=false;hasRun=true
+   const state=()=>group.steps.map((s,i)=>getVal(tag(s.outputs[i]))?order[i]:null).filter(n=>n!=null)
+   watch=group.steps.slice(0,6).map((s,i)=>tag(s.outputs[i]))
+   let report='0 秒 · '+state().join('、')+' 号收到启动请求'
+   const feedback=doc.sequence.mode==='feedback'
+   for(let i=0;i<group.steps.length-1;i++){
+     const s=group.steps[i],count=feedback?5:Math.ceil(s.holdMs/cycle)
+     if(ticks+count>700)break
+     for(let k=0;k<count;k++){if(feedback&&k===count-1)signals[tag(s.advance)]=true;advance()}
+     report+='\n'+Number(((ticks-1)*cycle/1000).toFixed(3))+' 秒 · '+state().join('、')+' 号收到启动请求'
+   }
+   const n=state().length
+   if(n!==order.length)report+='\n本次仅预览前 700 拍以内的动作，可继续运行。'
+   if(feedback)report+='\n试跑时每 0.5 秒模拟一次运行反馈，手动仿真可自行控制。'
+   showPanel(5);refresh(true)
+   $('draftNote').textContent='逐拍试跑 · '+n+' / '+order.length+' 台'+type+'已发令\n'+report
+   $('draftNote').scrollIntoView({block:'nearest'})
+ }
+ function extend(){
+   const more=$('draftMore').value.trim()
+   if(!more)return editUnderstanding()
+   const text=input()+'\n'+more
+   if(text.length>12000)throw Error('文字超过 12000 字，请分成不同工段。')
+   protect(text);$('gInput').value=text;sync()
+   if(!localDraft(text))generate()
+ }
+
+ function receive(value,text,kind,t,auto=false){
+   if(kind==='open'){
+     const issue=MineDraft.assess(value,text)
+     if(issue&&MineDraft.parse(text)){
+       localDraft(text,{},'本机补全','模型没有给出可执行的完整顺序，已按原文生成本机试算。')
+       return
+     }
+     if(issue&&typeof value?.unstructured==='string'){
+       protect(value.unstructured)
+       const fallback=blank()
+       fallback.input=text;fallback.source='待核对';fallback.plan.title='工艺理解'
+       fallback.plan.process=value.unstructured.slice(0,600)
+       fallback.plan.questions=['模型未返回可执行的控制条件。请核对以下文字，直接用中文修改要求。']
+       fallback.plan.requirements=OpenLogic.split(text).map((original,i)=>({index:i+1,original,detail:'已提取原文，动作待确认。',refs:[]}))
+       fallback.voice={input:text,body:value.unstructured,label:'模型分析原文'}
+       setDoc(fallback,0);return
+     }
+   }
    const time=' · '+t+' 秒';
    if(kind==='advice'||typeof value.unstructured==='string'){
      const body=kind==='advice'?value.advice:value.unstructured;
@@ -504,9 +703,27 @@ const Studio=(()=>{
      voice={input:text,body,label:(kind==='advice'?'自由分析':'返回格式不符，仅保留原文，未生成图表')+time};
      closeBox();showPanel(4,true);return;
    }
-   const next=build(value,text,'AI 草案'+time);
+   const {_revisionError,...clean}=value
+   const next=build(clean,text,'AI 草案'+time);
+   const issue=MineDraft.assess(clean,text)
+   const short=MineDraft.parse(text)
+   if(!issue&&short&&next.plan.automation?.length===1&&next.plan.rules.length===0){
+     const m=next.plan.automation[0],refs=new Map(points(next.plan).map(([d,p])=>[d.id+'.'+p.id,p.io]))
+     const valid=[m.start,m.stop,m.fault,...m.steps.slice(0,-1).map(s=>s.advance).filter(Boolean)].every(k=>refs.get(k)==='DI')&&
+       m.steps.every((s,i)=>s.outputs.length===i+1&&s.outputs.every((v,j)=>refs.get(v)==='DO'&&v===m.steps[j].outputs[j])&&!s.timeoutMs)
+     if(valid){
+       rememberDraft(next,MineDraft.make(text).settings)
+       next.plan.questions.unshift('请核对模型采用的试算条件。修改启动参数后会按界面顺序重新生成本机试算点表。')
+     }
+   }
+   if(issue)next.explain=(_revisionError||'自动检查提示')+' '+issue
+   else if(!next.plan.questions.length&&!next.plan.rules.length&&!next.plan.automation?.length)next.plan.questions.push('还需要明确设备动作的触发条件。')
+
    if(voice?.input===text||voice&&text.startsWith(voice.input+'\n'))next.voice=voice;
-   setDoc(next,5);if(spec){checklist=checks();say("已生成 "+spec.fb.nets.length+" 个网络，"+checklist.filter(t=>t.pass===false).length+" 项不符。请查看验证结果。")}$('gOutput').scrollIntoView({block:'start'});
+   setDoc(next,5)
+   if(!spec)showPanel(0)
+   if(!auto)$('draftReview').scrollIntoView({block:'nearest'})
+
  }
  function manual(edit){
    const text=edit?doc.input:input();
@@ -521,19 +738,15 @@ const Studio=(()=>{
    const rs=x.rules.map(r=>[r.name,r.when.map(b=>b.join(' & ')).join(' / '),r.then,r.text].map(show));
    const lines=OpenLogic.split(text);
    const hints=lines.map((s,i)=>'<div><b>'+(i+1)+'　'+esc(s)+'</b><input id="gLinks'+i+'" placeholder="关联编号，用逗号分隔" aria-label="需求'+(i+1)+'关联编号" value="'+esc(x.requirements[i]?.refs.join(', ')||'')+'"><textarea id="gDetail'+i+'" aria-label="需求'+(i+1)+'说明" rows="2" placeholder="设计说明或待确认原因">'+esc(x.requirements[i]?.detail||'')+'</textarea></div>').join('');
-   modal(edit?'编辑通用方案':'手工建模','<div class="gModel"><p>每行一项，字段用竖线 | 分开。编号用英文字母、数字和下划线，首位不用数字。'+(edit&&input()!==doc.input?'当前编辑原方案，会恢复其原文。':'')+'</p>'+
+   modal(edit?'编辑通用方案':'手工建模','<div class="gModel"><p>这是高级编辑。顺控已由程序模块生成，不必再填网络。下方示例仅判断运行状态。每行一项，字段用竖线 | 分开。编号用英文字母、数字和下划线，首位不用数字。'+(edit&&input()!==doc.input?'当前编辑原方案，会恢复其原文。':'')+'</p>'+
     field('gTitle','工程名称',edit?x.title:'',90)+nl('gProcess','工艺说明',x.process,'说明工艺和设备关系',2)+
     nl('gDevs','设备编号 | 名称 | 类型 | 控制站',join(dev),'F1 | 主扇 | 风机 | PLC1',3)+
     nl('gPts','设备.点位 | 信号名称 | DI、DO、AI、AO 或 M | 单位（选填）',join(pts),'F1.Run | 运行 | DI\nF1.Fault | 故障 | DI\nF1.Normal | 运行正常 | M',5)+
-    nl('gRules','网络名称 | 条件 | 输出点 | 说明',join(rs),'运行正常 | F1.Run & !F1.Fault | F1.Normal | 运行且无故障',3)+
+    nl('gRules','附加开关逻辑（可留空） · 网络名称 | 条件 | 输出点 | 说明',join(rs),'运行正常 | F1.Run & !F1.Fault | F1.Normal | 运行且无故障',3)+
     '<p>&amp; 表示同时成立，/ 表示任选一组，! 表示取反。先按 / 分组，再在组内按 &amp; 连接。只支持同站开关量，输出限 DO 或 M。</p>'+
     '<details><summary>逐条关联原文与图纸</summary><p>例如 F1，F1.Run，R1。R1 表示第一条网络。调整顺序时需同步更新引用。</p>'+hints+'</details>'+
     nl('gIssues','需确认事项，每行一条',x.questions.join('\n'),'例如，现场信号来源需要确认',3)+'</div>',()=>{
-    const rows=(id,n)=>{
-      const vals=$(id).value.split('\n').filter(s=>s.trim()).map(s=>s.split(/[|｜]/).map(t=>t.trim()));
-      if(vals.some(r=>r.length<n||r.length>4||r.slice(0,n).some(s=>!s)))throw Error('请按示例分列。'+$(id).parentElement.firstChild.textContent);
-      return vals;
-    };
+    const rows=(id,n)=>MineManual.rows($(id).value,n,({gDevs:'device',gPts:'port',gRules:'rule'})[id]);
     const devices=rows('gDevs',4).map(([id,name,type,station])=>({id,name,type,station,points:[]}));
     const pointRows=rows('gPts',3);
     pointRows.forEach(([ref,name,io,unit=''])=>{
@@ -542,13 +755,17 @@ const Studio=(()=>{
       d.points.push({id:a[1],name,io:io.toUpperCase(),unit});
     });
     const rules=rows('gRules',4).map(([name,cond,then,text])=>({name,when:cond.split('/').map(a=>a.split('&').map(s=>s.trim())),then,text}));
+    const {added}=MineManual.resolve(devices,rules);
     const requirements=lines.map((l,i)=>({index:i+1,refs:$('gLinks'+i).value.split(/[\s,，、]+/).filter(Boolean),detail:$('gDetail'+i).value.trim()}));
     const raw={tests:edit?doc.plan.tests||[]:[],automation:edit?doc.plan.automation||[]:[],title:$('gTitle').value.trim(),process:$('gProcess').value.trim(),devices,rules,requirements,questions:$('gIssues').value.split('\n').map(s=>s.trim()).filter(Boolean)};
+    if(added.length)raw.questions.unshift('已补充仿真点，请核对：'+added.join('、'))
     if(!raw.title)throw Error('请先填写工程名称。');
     const next=build(raw,text,'手工方案');
     if(next.plan.devices.length<devices.length||next.plan.rules.length<rules.length||points(next.plan).length<pointRows.length)throw Error(next.plan.questions.filter(q=>!raw.questions.includes(q)).join(' ')||'存在无效设备、点位或网络，请复核。');
     if(voice?.input===text||voice&&text.startsWith(voice.input+'\n'))next.voice=voice;
+    if(added.length)next.explain='已补充 '+added.join('、')+'。只用于离线试算。'
     setDoc(next);
+    if(added.length)say('已为示例补充 '+added.length+' 个仿真点。')
    },'校验并更新');
  }
  function useText(){
@@ -570,6 +787,9 @@ const Studio=(()=>{
    if(!obj||obj.format!==fmt||typeof obj.input!=='string')throw Error('请选择通用工程 JSON，排水泵旧工程请切换排水专用后导入。');
    protect(JSON.stringify(obj));
    const next=obj.input?build(obj.plan,obj.input,src):blank();
+   if(obj.sequence&&obj.input&&MineDraft.parse(obj.input)){
+     try{const local=MineDraft.make(obj.input,obj.sequence);if(JSON.stringify(local.plan.automation)===JSON.stringify(next.plan.automation)&&JSON.stringify(local.plan.devices)===JSON.stringify(next.plan.devices))rememberDraft(next,local.settings)}catch{}
+   }
    if(obj.voice&&typeof obj.voice.body==='string'&&typeof obj.voice.input==='string')next.voice={input:obj.voice.input,body:obj.voice.body,label:'随工程保存的文字分析'};
    setDoc(next,next.voice&&!next.input?4:5);
    if(typeof obj.draft==='string'&&obj.draft.length<=12000)$('gInput').value=obj.draft;sync();
@@ -643,16 +863,22 @@ const Studio=(()=>{
    case 'del':modal('移除本机副本','<p>仅移除此副本，当前打开的内容不变。移除后无法恢复。</p>',()=>{localStorage.setItem(localKey,JSON.stringify(stored().filter(q=>q.id!==+a)));projects()},'确认移除');break;
    case 'manual':manual(false);break;
    case 'useText':useText();break;
-   case 'edit':manual(true);break;
+   case 'edit':editUnderstanding();break;
+   case 'advanced':cancelDraft();manual(true);break;
+   case 'applySeq':applySeq();break;
+   case 'previewSeq':previewSeq();break;
+   case 'revise':cancelDraft();editUnderstanding();break;
+   case 'extend':extend();break;
+   case 'draftTest':if(input()!==doc.input)throw Error('原文有改动，请先重新分析。');if(doc.sequence)applySeq();checklist=checks();showPanel(7,true);break;
    case 'blank':setDoc(blank());$('gInput').focus();break;
    case 'sample':setDoc(example(+a),5);window.scrollTo(0,0);break;
    case 'plc':exportPLC();break;
    case 'program':if($('modal').open)closeBox();showPanel(5,true);break;
-   case 'params':parameters();break;
-   case 'restore':$('gInput').value=doc.input;sync();break;
+   case 'params':if(doc.sequence){$('draftReview').scrollIntoView({block:'center'});$('draftHow')?.focus()}else parameters();break;
+   case 'restore':cancelDraft();$('gInput').value=doc.input;sync();break;
    case 'undo':back();break;
    case 'advice':mineModel.start('advice').catch(error);break;
-   case 'make':mineModel.start('open').catch(error);break;
+   case 'make':generate();break;
    case 'panel':showPanel(+a,true);break;
    case 'questions':showPanel(0);$('gQuestions')?.scrollIntoView({block:'center'});break;
    case 'ref':if(/^R\d+$/.test(a)){const b=spec?.blocks.find(b=>b.kind==='logic'&&b.label==='网络 '+a);if(b)goNetwork(b.first-1);else showPanel(5)}else if(a.includes('.')){filter='全部';search=a.replace('.','_');showPanel(2,true)}else{showPanel(1,true);const d=doc.plan.devices.findIndex(d=>d.id===a);$('gView').querySelectorAll('.od-card')[d]?.scrollIntoView({block:'center'})}break;
@@ -672,11 +898,19 @@ const Studio=(()=>{
  };
 
 
- $('gInput').oninput=sync;
+ $('draftAuto').onchange=autoSwitch
+ $('gInput').oncompositionstart=()=>{writing=true;cancelDraft()}
+ $('gInput').oncompositionend=()=>{writing=false;inputDraft()}
+ $('gInput').oninput=inputDraft
+ $('gInput').addEventListener('blur',()=>{if(!writing&&MineDraft.parse(input())&&input()!==doc.input&&!$('modal').open){clearTimeout(idle);idle=setTimeout(stageDraft,170)}})
+ window.addEventListener('pagehide',()=>{cancelDraft();autoClient=null;$('draftAuto').checked=false})
+ $('modal').addEventListener('close',()=>{if(!mineModel.sameClient(autoClient)){$('draftAuto').checked=false;autoClient=null}})
+
  $('gInput').onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')act('make')};
  $('modal').addEventListener('close',()=>{if(doc)sync()});
  const useDemo=new URLSearchParams(location.search).get('program')==='1';
- setDoc(example(useDemo?samples.length-1:0),5);
+ if(!useDemo&&new URLSearchParams(location.search).get('trial')!=='feed')localDraft('三台风机顺序启动')
+ else setDoc(example(useDemo?samples.length-1:0),5);
  switchMode(new URLSearchParams(location.search).get('mode')==='pump');mineModel.refresh();
  return {act,receive};
 })();

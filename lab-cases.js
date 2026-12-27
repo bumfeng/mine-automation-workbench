@@ -128,17 +128,21 @@ function run(spec,plan){
  function seqPath(b,step,arm,timeoutAt=-1){
    const m=b.m,prefix='B'+(b.index+1)+'_Step',writes=[...new Set(m.steps.flatMap(s=>s.outputs))];
    const cmd=active=>writes.map(k=>[k,active.includes(k)]);
-   const status=(i,trip=false)=>[[m.trip,trip],[m.done,!trip&&i===m.steps.length],
+   const status=(i,trip=false,entered=false)=>[[m.trip,trip],[m.done,!trip&&(m.holdLast?entered&&i===m.steps.length-1:i===m.steps.length)],
      ...m.steps.map((s,j)=>[prefix+(j+1),j===i]),...cmd(m.steps[i]?.outputs||[])];
    const init=[[m.start,false],[m.stop,false],[m.fault,false]];
    arm(write(...init));
    step(write([m.start,true]),1,status(0),'启动');
    for(let i=0;i<m.steps.length;i++){
      const s=m.steps[i],bad=i===timeoutAt,edges=[...init];
+     if(m.holdLast&&i===m.steps.length-1){
+       step(write(...init),2,status(i),'末步保持');
+       step(write([m.stop,true]),1,status(-1),'停止撤销');return;
+     }
      if(s.advance)edges.push([s.advance,!bad]);
      if(s.jumpIf&&!bad)edges.push([s.jumpIf,false]);
      const set=write(...edges);
-     const t=ticks(bad?s.timeoutMs:s.holdMs);
+     const t=Math.max(0,ticks(bad?s.timeoutMs:s.holdMs)-Number(!bad&&!!m.timedFromEntry&&!s.advance));
      if(t)step(set,t,status(i),s.name+' 计时中');
      if(bad){
        step(t?{}:set,1,status(-1,true),s.name+' 超时');
@@ -146,7 +150,7 @@ function run(spec,plan){
        step({ResetReq:true},1,status(-1,false),'复位解除');
        return;
      }
-     step(t?{}:set,1,status(i+1),s.name+' 结束');
+     step(t?{}:set,1,status(i+1,false,true),s.name+' 结束');
    }
  }
  function sequence(b){
@@ -154,7 +158,7 @@ function run(spec,plan){
    test(b.name+' · 正常顺控','启动后逐步给出反馈，按不跳步的路径前进。','核对 '+m.steps.length+' 个步骤的动作和延时，完成信号只亮一拍。',(step,arm)=>{
      seqPath(b,step,arm);
      step({},1,[[m.done,false],[m.trip,false]],'完成脉冲结束');
-     return m.steps.length+' 步依次完成，完成标志回落';
+     return m.steps.length+(m.holdLast?' 步依次启动，末步保持，停止后撤销':' 步依次完成，完成标志回落');
    });
    const i=m.steps.findIndex(s=>s.advance&&s.timeoutMs);
    if(i>=0)test(b.name+' · 缺少反馈','不给「'+m.steps[i].name+'」的确认信号 '+m.steps[i].advance+'。','等待 '+m.steps[i].timeoutMs+' ms 后闭锁，复位解除。',(step,arm)=>{

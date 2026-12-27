@@ -1,12 +1,13 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="referrer" content="same-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data: blob: file:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="从中文工艺要求生成 PLC 梯形图、逻辑表与 I/O 点表，逐拍仿真并核对预期行为。"><meta name="robots" content="noindex,nofollow"><title>矿山自动化工作台 · PLC 编程与仿真 5.0</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=501"><link rel="stylesheet" href="g-drawing.css"><link rel="stylesheet" href="g-studio.css"><link rel="stylesheet" href="lad-plc.css?v=501"><link rel="stylesheet" href="lab.css?v=501"></head>
+<meta name="referrer" content="same-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="从中文工艺要求生成 PLC 梯形图、逻辑表与 I/O 点表，逐拍仿真并核对预期行为。"><meta name="robots" content="noindex,nofollow"><title>矿山自动化工作台 · PLC 编程与仿真 5.1</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=511"><link rel="stylesheet" href="g-drawing.css"><link rel="stylesheet" href="g-studio.css"><link rel="stylesheet" href="lad-plc.css?v=511"><link rel="stylesheet" href="lab.css?v=511"><link rel="stylesheet" href="g-review.css?v=511"><style>@media(max-width:460px){#gBar{flex-wrap:wrap;row-gap:6px}#gBar a[download]{padding:5px 4px}}@media(max-width:404px){#gBar .gMode button{padding:0 5px}#gBar .plain{font-size:.78rem}}</style></head>
 <body class="gOpen"><noscript><p style="padding:20px">请用新版浏览器打开网页并启用 JavaScript。内置预览无法运行时，请用系统浏览器打开。</p></noscript>
-<header><div class="brand"><img src="mark.svg" alt="">矿山自动化工作台</div><button class="project" data-a="settings"><i data-i="folder"></i><span id="project"></span><i data-i="edit"></i></button><div class="spacer"></div><span class="safe"><i data-i="shield"></i>PLC Studio</span><button class="white shareTop" data-a="share" aria-label="分享工作台"><i data-i="link"></i>分享</button><button class="white" data-a="import"><i data-i="upload"></i>导入</button><button class="teal" data-a="export"><i data-i="download"></i>导出<span class="wide">工程</span></button></header><div id="gBar">
+<header><div class="brand"><img src="mark.svg" alt="">矿山自动化工作台</div><button class="project" data-a="settings"><i data-i="folder"></i><span id="project"></span><i data-i="edit"></i></button><div class="spacer"></div><span class="safe"><i data-i="shield"></i>PLC Studio · V5.1</span><button class="white shareTop" data-a="share" aria-label="分享工作台"><i data-i="link"></i>分享</button><button class="white" data-a="import"><i data-i="upload"></i>导入</button><button class="teal" data-a="export"><i data-i="download"></i>导出<span class="wide">工程</span></button></header><div id="gBar">
  <div class="gMode"><button data-a="g:open" id="gOpen">PLC 编程</button><button data-a="g:pump" id="gPump">排水专用</button></div>
  <span id="gModeHint">设备和工艺自由定义</span>
  <div class="spacer"></div>
  <button class="plain small" data-a="g:projects" id="gFolder"><i data-i="folder"></i>本机工程</button>
+ <a href="MinePLC-V5.1.zip" download style="font-size:.86rem;text-decoration:none;color:#006e61;white-space:nowrap;font-weight:700" aria-label="下载电脑离线版">离线版</a>
  <button class="plain small" data-a="g:help"><i data-i="help"></i>使用说明</button>
 </div>
 <div id="gDesk">
@@ -21,11 +22,14 @@
   </div>
   <div class="ask"><textarea id="gInput" aria-label="工程需求" rows="2" maxlength="12000" placeholder="例如，皮带运行且没有跑偏时允许给矿，跑偏后立即撤销允许并报警。"></textarea>
   <button data-a="g:make" class="teal gen"><i data-i="magic"></i>AI 生成程序</button></div>
-  <div id="gExamples" hidden></div>
+  <label id="draftAutoLine"><input type="checkbox" id="draftAuto" autocomplete="off">停笔后自动调用 AI<span>仅本标签页 · 可能计费</span></label>
+  <div id="draftProgress" hidden role="status"></div>
+  <div id="gExamples"  hidden></div>
   <div class="aux" hidden><span id="gLines"></span><span id="gSize"></span><span id="gWaitInfo"></span></div>
  </section>
  <div id="gChanged" hidden>需求已改动。下方仍是上次程序，请重新生成后再验证或导出。</div>
- <div id="gSummary"></div>
+ <section id="draftReview" aria-label="我理解的需求" hidden></section>
+ <div id="gSummary" ></div>
  <div id="gStage">
   <section id="gOutput">
     <div id="gPanels"></div>
@@ -46,7 +50,7 @@
 
 <div class="shell">
 <aside><div class="sidehead"><h2>工程设备</h2><button class="plain" title="配置设备" aria-label="配置设备" data-a="settings"><i data-i="gear"></i></button></div>
-<div id="tree"></div><div id="summary"></div><div class="bottom"><button data-a="help" class="plain"><i data-i="help"></i>使用说明</button><span>PLC 编程与仿真 5.0</span></div></aside>
+<div id="tree"></div><div id="summary"></div><div class="bottom"><button data-a="help" class="plain"><i data-i="help"></i>使用说明</button><span>PLC 编程与仿真 5.1</span></div></aside>
 <main><section class="prompt card">
  <div class="bar"><h2><i data-i="terminal"></i>控制指令</h2><div class="spacer"></div><button id="apiSwitch" aria-label="API 设置" class="small" data-a="apiConfig"><span class="apiDot"></span>API 设置<span id="apiHint"></span></button><button class="plain small" data-a="examples"><i data-i="book"></i>指令示例</button><button class="plain small tiny" title="使用说明" data-a="help"><i data-i="help"></i></button></div>
  <textarea aria-label="控制指令" rows="2" maxlength="4000" id="prompt" placeholder="写明总台数、PLC 分配、启停条件和采集信号，支持 1 至 32 台排水泵"></textarea>
@@ -66,4 +70,4 @@
 <dialog id="modal"><div class="panelTitle"><h2 id="mt"></h2><div class="spacer"></div><button data-a="close" class="plain" aria-label="关闭"><i data-i="x"></i></button></div><div id="body"></div></dialog>
 <div id="toast" hidden role="status"></div>
 <input id="importfile" type="file" accept=".json,.xlsx,.csv,.txt,.tsv" hidden>
-<script src="model.js"></script><script src="tia.js"></script><script src="pack.js"></script><script src="bridge.js"></script><script src="hmi.js"></script><script src="draw.js"></script><script src="app.js"></script><script src="share.js?v=501"></script><script src="spec.js"></script><script src="g-logic.js?v=501"></script><script src="g-examples.js"></script><script src="g-drawing.js"></script><script src="api-protocol.js?v=501"></script><script src="vault.js"></script><script src="config.js?v=501"></script><script src="ai.js?v=501"></script><script src="ui.js?v=501"></script><script src="lad-demo.js"></script><script src="lad-xml.js"></script><script src="lad-helpers.js"></script><script src="lad-tool.js"></script><script src="lad-compiler.js?v=501"></script><script src="lab-rows.js?v=501"></script><script src="lab-cases.js?v=501"></script><script src="lab-expect.js?v=501"></script><script src="lab-sample.js?v=501"></script><script src="g-studio.js?v=501"></script></body></html>
+<script src="model.js"></script><script src="tia.js"></script><script src="pack.js"></script><script src="bridge.js"></script><script src="hmi.js"></script><script src="draw.js"></script><script src="app.js"></script><script src="share.js?v=511"></script><script src="spec.js"></script><script src="g-logic.js?v=511"></script><script src="g-examples.js"></script><script src="g-drawing.js"></script><script src="api-protocol.js?v=511"></script><script src="vault.js"></script><script src="config.js?v=511"></script><script src="ai.js?v=511"></script><script src="ui.js?v=511"></script><script src="lad-demo.js"></script><script src="lad-xml.js"></script><script src="lad-helpers.js"></script><script src="lad-tool.js"></script><script src="lad-compiler.js?v=511"></script><script src="lab-rows.js?v=511"></script><script src="lab-cases.js?v=511"></script><script src="lab-expect.js?v=511"></script><script src="lab-sample.js?v=511"></script><script src="g-draft.js?v=511"></script><script src="g-manual.js?v=511"></script><script src="g-studio.js?v=511"></script></body></html>
